@@ -13,4 +13,5 @@ Public repository: no company names, internal addresses or real tickets in code,
 - A page's `Heading` takes the focus when it opens, and the list gives it back to the ticket the user came from.
 - Client code uses React Native only, no DOM. Every text is in both files of `client/locales/`.
 - The moves in `client/actions.ts` follow the ticket server's rules, which decide in the end.
+- Tests leave nothing running and nothing on the disk: `test/setup.ts` keeps the developer's git config out and removes what they wrote. Make test repositories under `tmpdir()`, and stop every process a test starts.
 - Run `npm run typecheck` and `npm test`. Contracts of Paseo: https://paseo.sh/docs/reference/plugins.md.
