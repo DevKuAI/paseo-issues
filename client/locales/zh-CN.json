@@ -13,6 +13,7 @@
     "working": "处理中",
     "needs_info": "待补充",
     "review": "待验收",
+    "accepted": "待上线",
     "done": "已完成",
     "rejected": "已拒绝"
   },
@@ -60,14 +61,18 @@
     "start": "交给 AI 处理",
     "accept": "确认可处理",
     "submit": "提交验收",
-    "done": "验收通过",
+    "done": "已上线",
     "return": "退回修改",
     "release": "放回待处理",
     "reopen": "重新打开",
     "needs_info": "要求补充",
     "reject": "拒绝",
     "comment": "评论",
-    "assign": "分配"
+    "assign": "分配",
+    "approve": "验收通过",
+    "close": "完成（不用上线）",
+    "carryOn": "让会话接着改",
+    "create": "新建工单"
   },
   "note": {
     "label": "说明",
@@ -137,7 +142,12 @@
     "no_work_branch": "origin 上找不到交接时的分支。请让同事推送，或不接着已有工作开始。",
     "no_session": "本机没有这张工单的会话。",
     "agent_busy": "会话还在运行，请等它结束。",
-    "work_changed": "本机的改动在此期间有变化，请重新确认后再转交。"
+    "work_changed": "本机的改动在此期间有变化，请重新确认后再操作。",
+    "not_on_base": "项目目录现在不在默认分支上。请先切换过去，再合并。",
+    "base_dirty": "项目目录里有没提交的改动。请先提交，或用 git stash 收起，再合并。",
+    "merge_conflict": "和默认分支有冲突，没有做任何改动。请退回工单，让会话先把默认分支合并进自己的分支并解决冲突。",
+    "not_yours": "这张工单在此期间已改派或变更状态，请刷新后再看。",
+    "push_running": "这个项目正在推送，请等它结束。"
   },
   "agent": {
     "initializing": "启动中",
@@ -164,5 +174,50 @@
     "uncommitted_other": "有 {{count}} 个文件改动没有提交，对方拿不到。请先在会话里提交，或关闭推送。",
     "send": "分配",
     "sendPush": "推送并分配"
+  },
+  "times": {
+    "worked": "处理用时：{{time}}",
+    "total": "从提单到结束：{{time}}",
+    "minutes": "{{minutes}} 分钟",
+    "hours": "{{hours}} 小时 {{minutes}} 分",
+    "days": "{{days}} 天 {{hours}} 小时",
+    "moment": "不到 1 分钟"
+  },
+  "work": {
+    "title": "本机的改动",
+    "branch": "{{branch}} → {{base}}",
+    "nothing": "本机的 {{base}} 已包含 {{branch}} 的全部提交。",
+    "uncommitted_other": "有 {{count}} 个文件改动没有提交，不会合并进去。",
+    "more": "还有 {{count}} 个",
+    "binary": "二进制",
+    "merge": "合并到 {{base}}",
+    "mergeHint": "只在本机合并，不会推送。",
+    "unpushed_other": "{{base}} 有 {{count}} 个提交还没推送到 origin。",
+    "push": "推送 {{base}}",
+    "pushing": "推送中…",
+    "pushFailed": "推送失败。",
+    "pushAsk_other": "将把 {{base}} 的 {{count}} 个提交推送到 origin。这是本机 {{base}} 上全部未推送的提交，不只是这张工单的。",
+    "archive": "归档 worktree",
+    "archiveAsk": "会移除 {{branch}} 的工作目录，并归档其中的会话。提交已在 {{base}} 里，不会丢。",
+    "tell": "让原会话接着改",
+    "tellHint": "把你写的说明发给它。",
+    "told": "已通知会话。",
+    "notTold": "工单已退回，但没能通知会话：{{reason}}",
+    "mergedOnly": "代码已合并，但工单状态没有改成：{{reason}}"
+  },
+  "create": {
+    "title": "新建工单",
+    "project": "项目",
+    "type": "类型",
+    "priority": "优先级",
+    "name": "标题",
+    "content": "内容",
+    "missing": "请选择项目，并填写标题和内容。",
+    "writing": "会话正在整理工单…",
+    "failed": "会话没有写出工单。可以打开会话查看原因，或自己填写。",
+    "again": "让会话重新整理",
+    "check": "提交前请检查内容：项目里的人都能看到。",
+    "fromSession": "把当前对话整理成工单",
+    "language": "简体中文"
   }
 }

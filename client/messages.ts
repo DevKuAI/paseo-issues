@@ -34,9 +34,17 @@ export function useWords() {
   const { t } = useTranslation(messages);
   const word = (group: "status" | "type" | "priority" | "agent", value: string): string =>
     value in en[group] ? (t as (key: string) => string)(`${group}.${value}`) : value;
+  /** "2 h 5 min": days and hours once it is long, since minutes then say nothing. */
+  const time = (minutes: number): string => {
+    const all = Math.round(minutes);
+    const [days, hours] = [Math.floor(all / 1440), Math.floor(all / 60)];
+    if (days) return t("times.days", { days, hours: hours % 24 });
+    if (hours) return t("times.hours", { hours, minutes: all % 60 });
+    return all ? t("times.minutes", { minutes: all }) : t("times.moment");
+  };
   const problem = (error: unknown): string => {
     const code = codeOf(error);
     return code ? t(`error.${code}`) : messageOf(error);
   };
-  return { t, word, problem };
+  return { t, word, time, problem };
 }

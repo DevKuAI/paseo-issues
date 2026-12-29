@@ -57,6 +57,7 @@ export function ticketApi({ url, token }: Connection) {
     ticket: (id: number): Promise<Ticket> => call(ticket, `/tickets/${id}`),
     move: (id: number, status: Status, note = "", isPublic = false): Promise<Ticket> =>
       call(ticket, `/tickets/${id}/status`, { status, note, public: isPublic }),
+    create: (input: { project: string; type: string; priority: string; title: string; content: string }): Promise<Ticket> => call(ticket, "/tickets", input),
     /** `userId` null gives the ticket back; a branch says where the work so far is. */
     assign: (id: number, userId: number | null, note: string, branch: string | null): Promise<Ticket> =>
       call(ticket, `/tickets/${id}/assignee`, { user_id: userId, note, ...(branch ? { branch } : {}) }),

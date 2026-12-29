@@ -4,7 +4,7 @@ import { ticketApi } from "./api";
 import { requireConnection } from "./connection";
 import { whereabouts } from "./git";
 import { describe } from "./prompt";
-import { ticketOf } from "./sessions";
+import { SUBMITTED, ticketOf } from "./sessions";
 
 /** The server sees the user's token; the line tells readers that an agent wrote it, and where its work is. */
 export const signed = (text: string, provider: string, where?: string | null): string => `${text}\n\n\`${["agent", provider, where].filter(Boolean).join(" · ")}\``;
@@ -59,9 +59,11 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
         summary: z.string().min(1).max(20_000).describe("What was done and why, in Markdown"),
         verification: z.string().min(1).max(20_000).describe("How it was checked and with what result. Say what was not checked."),
       }),
-      async execute({ summary, verification }, { agent }) {
+      async execute({ summary, verification }, { agent, paseo }) {
         const { api, id } = await inWork();
         await api.move(id, "review", signed(`${summary}\n\n${verification}`, agent.provider, await whereabouts(agent.cwd)));
+        // Only tells sessions apart: the ticket is submitted by now, with or without it.
+        await paseo.agents.ref(agent.id).setMetadata({ [SUBMITTED]: new Date().toISOString() }).catch(() => undefined);
         return { text: `Ticket #${id} now waits for a person to review it.` };
       },
     }),

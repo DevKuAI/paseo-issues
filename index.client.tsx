@@ -1,4 +1,4 @@
-import { type PluginClientContext, type PluginComposerPillItemProps, type PluginScreenProps, type PluginSidebarItemProps, useAgent, useRpc } from "@getpaseo/plugin/client";
+import { type PluginAgentCommandContext, type PluginClientContext, type PluginComposerPillItemProps, type PluginScreenProps, type PluginSidebarItemProps, useAgent, useRpc } from "@getpaseo/plugin/client";
 import { ComposerPill, SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
@@ -50,7 +50,10 @@ function TicketPill({ agentId, openScreen }: PluginComposerPillItemProps) {
 export default function contribute(client: PluginClientContext) {
   const openSettings = () => client.openSettings("settings");
   const Tickets = (props: PluginScreenProps) => <TicketsScreen {...props} openSettings={openSettings} />;
+  const fromSession = ({ agent, openScreen }: Pick<PluginAgentCommandContext, "agent" | "openScreen">) => openScreen({ screenId: "tickets", params: { draftFrom: agent.id } });
   const removers = [
+    client.addCommandCenterItem({ id: "from-session", title: messages.message("create.fromSession"), icon: "Ticket", keywords: ["ticket", "issue", "工单"], context: "agent", onSelect: fromSession }),
+    client.addSlashCommand({ name: "ticket", description: messages.message("create.fromSession"), argumentHint: "", context: "agent", onSubmit: fromSession }),
     client.addScreen({ id: "tickets", title: messages.message("tickets"), Component: Tickets }),
     client.addSidebarHeaderItem({ id: "tickets", title: messages.message("tickets"), Component: TicketsItem }),
     client.addComposerPillItem({ id: "ticket", title: messages.message("tickets"), Component: TicketPill }),

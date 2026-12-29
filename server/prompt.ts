@@ -27,6 +27,16 @@ export function describe(ticket: Ticket): string {
   ].join("\n\n");
 }
 
+/** What a session hears when its work came back: the reviewer's words, and what has not changed about how to work. */
+export function returned(ticket: Ticket): string {
+  const last = ticket.events?.findLast(({ kind, old, new: to }) => kind === "status" && to === "working" && old !== "ready");
+  return [
+    `The review sent ticket #${ticket.id} back for changes.`,
+    last?.body ? entry(last) : "No reason was written. Read the ticket's history with ticket_read, and ask if it does not say what to change.",
+    "Make the changes on the same branch, check them, commit, and call ticket_submit again. Do not push, merge or deploy unless the person you work for asks.",
+  ].join("\n\n");
+}
+
 export function firstMessage(ticket: Ticket, options: { prefix: string; instructions: string; worktree: boolean; carriedOn?: string | null }): string {
   return [
     `${options.prefix}Work on this ticket.`,

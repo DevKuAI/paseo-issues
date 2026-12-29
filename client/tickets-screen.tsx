@@ -1,12 +1,13 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { useRpc } from "@getpaseo/plugin/client";
 import { FlatList } from "@getpaseo/plugin/client/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type Scope, type Ticket, listTickets } from "../shared/contracts";
 import { Button, type Styles, shortTime, useStyles } from "./kit";
 import { answer, useWords } from "./messages";
+import { NewTicketModal } from "./new-ticket";
 import { TicketDetail } from "./ticket-detail";
 
 export const QUERY_KEY = ["paseo-issues"];
@@ -26,6 +27,9 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const { styles, scope } = props;
   const { t, problem } = useWords();
   const load = useRpc(listTickets);
+  const queries = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const draftFrom = props.params.draftFrom ?? null;
   const list = useQuery({ queryKey: [...QUERY_KEY, "list", scope], queryFn: () => answer(() => load({ scope })), refetchInterval: 60_000, retry: false });
   const data = list.data?.value;
   const trouble = list.error ?? list.data?.refused;
@@ -37,6 +41,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
         ))}
         <View style={styles.grow} />
         <Button styles={styles} label={t("refresh")} disabled={list.isFetching} onPress={() => void list.refetch()} />
+        <Button styles={styles} label={t("action.create")} onPress={() => setCreating(true)} />
       </View>
       {trouble ? (
         <View style={styles.bar}>
@@ -52,6 +57,22 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
         renderItem={({ item }) => <Row styles={styles} ticket={item} onPress={() => props.openScreen({ screenId: "tickets", params: { server: data?.server ?? "", id: String(item.id) } })} />}
         ListEmptyComponent={trouble ? null : <Text style={styles.empty}>{list.isPending ? t("loading") : t(`empty.${scope}`)}</Text>}
       />
+      {creating || draftFrom ? (
+        <NewTicketModal
+          key={draftFrom}
+          styles={styles}
+          agentId={draftFrom}
+          onClose={() => {
+            setCreating(false);
+            if (draftFrom) props.openScreen({ screenId: "tickets" });
+          }}
+          onCreated={({ server, id }) => {
+            setCreating(false);
+            void queries.invalidateQueries({ queryKey: QUERY_KEY });
+            props.openScreen({ screenId: "tickets", params: { server, id: String(id) } });
+          }}
+        />
+      ) : null}
     </View>
   );
 }

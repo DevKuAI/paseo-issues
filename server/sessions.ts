@@ -15,13 +15,22 @@ export function ticketOf(labels: Readonly<Record<string, string>> | undefined, u
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string })[]> {
+/** When an agent last submitted its ticket, in its metadata: of several on one ticket, that one's work is reviewed. */
+export const SUBMITTED = "paseo-issues.submitted";
+
+/** A ticket's agents, the one that started or submitted last first. */
+export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string; workspaceId: string | null })[]> {
   const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: labelOf(url, id) } } });
   return entries
     .map(({ agent }) => agent)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd }));
+    .sort((a, b) => lastOf(b).localeCompare(lastOf(a)))
+    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd, workspaceId: agent.workspaceId ?? null }));
 }
+
+const lastOf = ({ createdAt, metadata }: { createdAt: string; metadata?: Record<string, unknown> }): string => {
+  const submitted = metadata?.[SUBMITTED];
+  return typeof submitted === "string" && submitted > createdAt ? submitted : createdAt;
+};
 
 type Snapshot = Awaited<ReturnType<Paseo["providers"]["waitForReady"]>>["entries"];
 type Profile = NonNullable<Awaited<ReturnType<Paseo["config"]["get"]>>["config"]["agentProfiles"]>[number];

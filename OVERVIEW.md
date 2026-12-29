@@ -9,15 +9,20 @@ Ticket projects are matched to the projects on your host by their Git address, w
 ## What you can do
 
 - See your tickets, those that wait for triage, and all open ones. The sidebar shows how many wait for you.
-- Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back.
+- Create a ticket, or type `/ticket` in a session to have the agent turn the conversation into one. You check the text before it is sent.
+- Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back. When you send it back, your reason can go straight to its session, which then makes the changes.
+- Review the commits and changed files of the ticket's branch, and merge them into the project's default branch when you accept. The merge stays on this machine. When both branches have new commits, the merge commit is made without your local commit hooks; your push hooks run as usual. With a conflict, or with uncommitted changes in the project folder, nothing is touched.
+- After a merge, push the default branch and archive the ticket's worktree, each once you confirm. The push sends every commit of that branch that origin does not have, and the dialog says how many.
+- Mark an accepted ticket as live once it is released.
+- See how long a ticket was in work, and how long it took from report to close.
 - Start an agent with one of your agent profiles or models, in a new worktree or in the project folder. A worktree starts from the newest state of the project's default branch, including commits you have not pushed, or for a ticket that was handed over with work from the branch your colleague pushed. Starting takes the ticket, so two people do not work on the same one.
-- Assign a ticket to a colleague. The session can write the handover note, and with your consent the plugin pushes the ticket's branch to origin, so that they can carry on from there. The project's own branch is never pushed, and nothing is pushed by force.
+- Assign a ticket to a colleague. The session can write the handover note, and with your consent the plugin pushes the ticket's branch to origin, so that they can carry on from there. A handover never pushes the project's own branch, and nothing is pushed by force.
 - Get a notification when someone gives you a ticket or moves one of your open tickets. The plugin looks once a minute.
 - Open a ticket's sessions from the ticket, and the ticket from a session.
 
 ## What agents can do
 
-A session started from a ticket gets three tools for that ticket only: read it, add an internal note, and submit the work for review. What an agent writes is marked as such. Accepting, rejecting, assigning and writing to the reporter are left to people. With a provider that takes no tools from plugins, the agent ends with a summary and you submit the ticket yourself.
+A session started from a ticket gets three tools for that ticket only: read it, add an internal note, and submit the work for review. What an agent writes is marked as such. Accepting, merging, pushing, rejecting, assigning and writing to the reporter are left to people. With a provider that takes no tools from plugins, the agent ends with a summary and you submit the ticket yourself.
 
 These limits cover the tools. An agent that may run any command on your machine could read the saved token like any other file of yours, so choose its permission mode with that in mind.
 

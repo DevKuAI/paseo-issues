@@ -50,7 +50,7 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
   });
 
   const toSomeone = to !== "" && to !== NOBODY;
-  const push = toSomeone && work && withWork ? work.branch : null;
+  const push = toSomeone && work && withWork ? { branch: work.branch, head: work.head } : null;
   const blocked = push !== null && (work?.uncommitted ?? 0) > 0;
   const give = useRpc(assignTicket);
   const send = useMutation({

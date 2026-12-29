@@ -4,21 +4,35 @@ import { ExternalLink, Markdown, Modal, ScrollView, SettingsSwitch, useToast } f
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { type Me, type Status, type Ticket, type TicketEvent, commentTicket, getTicket, moveTicket } from "../shared/contracts";
-import { type Action, actionsFor, mayMove } from "./actions";
+import { type Me, type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, mayMove, mergeWork, moveTicket } from "../shared/contracts";
+import { type Action, actionsFor } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { Button, NoteInput, type Styles, shortTime } from "./kit";
 import { answer, useWords } from "./messages";
 import { StartModal } from "./start-modal";
+import { WorkSection } from "./work-section";
 
 const QUERY_KEY = ["paseo-issues"];
 
 export function TicketDetail(props: PluginScreenProps & { openSettings(): void; server: string; id: number; styles: Styles }) {
   const { styles, server, id } = props;
-  const { t, word, problem } = useWords();
+  const { t, word, time, problem } = useWords();
+  const toast = useToast();
   const load = useRpc(getTicket);
   const query = useQuery({ queryKey: [...QUERY_KEY, "ticket", server, id], queryFn: () => answer(() => load({ server, id })), refetchInterval: 30_000, retry: false });
   const queries = useQueryClient();
+  const readWork = useRpc(getWork);
+  const withWork = Boolean(query.data?.value?.sessions.length && ["working", "review", "accepted", "done"].includes(query.data.value.ticket.status));
+  const found = useQuery({
+    queryKey: [...QUERY_KEY, "work", server, id],
+    queryFn: () => readWork({ server, id }),
+    enabled: withWork,
+    refetchInterval: ({ state }) => (state.data?.work?.push?.state === "running" ? 3_000 : 30_000),
+    retry: false,
+  });
+  const work = withWork ? (found.data?.work ?? null) : null;
+  const tell = useRpc(carryOnTicket);
+  const carryOn = useMutation({ mutationFn: () => tell({ server, id }), onSuccess: () => toast.show(t("work.told"), { variant: "success" }), onError: (error) => toast.error(problem(error)) });
   const [acting, setActing] = useState<Action | null>(null);
   const [starting, setStarting] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -48,6 +62,9 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const { ticket, me, localPath, sessions } = query.data.value;
   const actions = actionsFor(ticket, me);
   const startable = canStart(ticket, me);
+  const minutes = ticket.closed_at ? (Date.parse(ticket.closed_at) - Date.parse(ticket.created_at)) / 60_000 : null;
+  const times = [ticket.worked_minutes === null ? null : t("times.worked", { time: time(ticket.worked_minutes) }), minutes === null ? null : t("times.total", { time: time(minutes) })];
+  const canTell = sentBack(ticket) && ticket.assignee?.id === me.id && sessions.length > 0 && sessions[0]?.status !== "running";
   return (
     <View style={styles.screen}>
       {back}
@@ -61,6 +78,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           </Text>
           <View style={styles.row}>
             <Text style={styles.muted}>{t("reportedBy", { name: ticket.submitter ? `${ticket.submitter} (${ticket.creator?.name ?? ""})` : (ticket.creator?.name ?? "") })}</Text>
+            {times.some(Boolean) ? <Text style={styles.muted}>{times.filter(Boolean).join(" · ")}</Text> : null}
             {ticket.external_url ? <ExternalLink href={ticket.external_url}>{t("openOriginal")}</ExternalLink> : null}
           </View>
         </View>
@@ -68,12 +86,14 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         {ticket.branch ? <Text style={styles.muted}>{t("workBranch", { branch: ticket.branch })}</Text> : null}
         {trouble ? <Text style={styles.danger}>{problem(trouble)}</Text> : null}
         <View style={styles.row}>
-          {startable ? <Button styles={styles} kind="primary" label={t("action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
+          {canTell ? <Button styles={styles} kind="primary" label={t("action.carryOn")} disabled={carryOn.isPending} onPress={() => carryOn.mutate()} /> : null}
+          {startable ? <Button styles={styles} kind={canTell ? undefined : "primary"} label={t("action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
           {actions.map((action) => (
             <Button
               key={action.name}
               styles={styles}
               label={t(`action.${action.name}`)}
+              disabled={action.merges && withWork && found.isPending}
               kind={action.name === "reject" ? "danger" : action.main && !startable ? "primary" : undefined}
               onPress={() => setActing(action)}
             />
@@ -101,6 +121,9 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           </View>
         ) : null}
 
+        {withWork && found.error ? <Text style={styles.danger}>{problem(found.error)}</Text> : null}
+        {work ? <WorkSection styles={styles} target={{ server, id }} work={work} onChanged={changed} /> : null}
+
         <Markdown>{ticket.content}</Markdown>
 
         <View style={styles.section}>
@@ -110,7 +133,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           ))}
         </View>
       </ScrollView>
-      {acting ? <ActionModal styles={styles} server={server} ticket={ticket} action={acting} onClose={() => setActing(null)} onDone={changed} /> : null}
+      {acting ? <ActionModal styles={styles} server={server} ticket={ticket} action={acting} work={work} canTell={sessions.length > 0 && ticket.assignee?.id === me.id} onClose={() => setActing(null)} onDone={changed} /> : null}
       {assigning ? <AssignModal styles={styles} server={server} ticket={ticket} me={me} onClose={() => setAssigning(false)} onDone={changed} /> : null}
       {starting && localPath ? (
         <StartModal
@@ -132,6 +155,12 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
 
 const canStart = (ticket: Ticket, me: Me): boolean =>
   ticket.assignee?.id === me.id ? ticket.status === "ready" || ticket.status === "working" : !ticket.assignee && ticket.status === "ready";
+
+/** Whether the review sent it back, and nothing has happened to it since. */
+const sentBack = (ticket: Ticket): boolean => {
+  const last = ticket.events?.findLast(({ kind }) => kind === "status");
+  return ticket.status === "working" && last?.new === "working" && last.old !== "ready";
+};
 
 function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
   const { t, word } = useWords();
@@ -159,7 +188,7 @@ function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
   );
 }
 
-function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; action: Action; onClose(): void; onDone(): void }) {
+function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; action: Action; work: Result | null; canTell: boolean; onClose(): void; onDone(): void }) {
   const { styles, action } = props;
   const { t, problem } = useWords();
   const toast = useToast();
@@ -168,11 +197,33 @@ function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; ac
   const [missing, setMissing] = useState(false);
   const move = useRpc(moveTicket);
   const comment = useRpc(commentTicket);
+  const merge = useRpc(mergeWork);
+  const tell = useRpc(carryOnTicket);
+  // The work as it was when this dialog opened: that is what the user accepts.
+  const [work] = useState(props.work);
+  // Once it is merged, trying again only changes the ticket.
+  const [merged, setMerged] = useState(false);
+  const mergeable = action.merges && work && !work.merged && !merged ? work : null;
+  const [merging, setMerging] = useState(true);
+  const tellable = action.name === "return" && props.canTell;
+  const [telling, setTelling] = useState(true);
   const send = useMutation({
-    mutationFn: (): Promise<unknown> => {
+    mutationFn: async (): Promise<void> => {
       const target = { server: props.server, id: props.ticket.id };
       const told = isPublic || action.note === "public";
-      return action.to ? move({ ...target, status: action.to as Status, note: note.trim(), public: told }) : comment({ ...target, body: note.trim(), public: told });
+      if (!action.to) return void (await comment({ ...target, body: note.trim(), public: told }));
+      // The merge comes first: work that does not merge is not accepted.
+      const { branch, head, base } = mergeable ?? { branch: "", head: "", base: "" };
+      const merges = mergeable !== null && merging;
+      if (merges) {
+        await merge({ ...target, branch, head, base });
+        setMerged(true);
+      }
+      await move({ ...target, status: action.to, note: note.trim(), public: told }).catch((error) => {
+        throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
+      });
+      // The ticket has moved by now, so a session that cannot be told does not undo it.
+      if (tellable && telling) await tell(target).catch((error) => toast.error(t("work.notTold", { reason: problem(error) })));
     },
     onSuccess: props.onDone,
     onError: (error) => toast.error(problem(error)),
@@ -193,6 +244,9 @@ function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; ac
           hint={action.note === "public" ? t("note.alwaysPublic") : undefined}
         />
         {missing ? <Text style={styles.danger}>{t("note.required")}</Text> : null}
+        {mergeable ? <SettingsSwitch label={t("work.merge", { base: mergeable.base })} hint={t("work.mergeHint")} value={merging} onValueChange={setMerging} /> : null}
+        {mergeable && merging && mergeable.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: mergeable.uncommitted.length })}</Text> : null}
+        {tellable ? <SettingsSwitch label={t("work.tell")} hint={t("work.tellHint")} value={telling} onValueChange={setTelling} /> : null}
         {action.note === "public" ? null : <SettingsSwitch label={t("note.public")} value={isPublic} onValueChange={setPublic} />}
         <View style={styles.row}>
           <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("send")} disabled={send.isPending} onPress={submit} />

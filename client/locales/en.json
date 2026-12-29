@@ -13,6 +13,7 @@
     "working": "In progress",
     "needs_info": "Needs info",
     "review": "To review",
+    "accepted": "Accepted, not live",
     "done": "Done",
     "rejected": "Rejected"
   },
@@ -60,14 +61,18 @@
     "start": "Start with an agent",
     "accept": "Mark ready",
     "submit": "Submit for review",
-    "done": "Accept",
+    "done": "Live",
     "return": "Send back",
     "release": "Put back",
     "reopen": "Reopen",
     "needs_info": "Ask for info",
     "reject": "Reject",
     "comment": "Comment",
-    "assign": "Assign"
+    "assign": "Assign",
+    "approve": "Accept",
+    "close": "Done, nothing to release",
+    "carryOn": "Send the reason to the session",
+    "create": "New ticket"
   },
   "note": {
     "label": "Note",
@@ -137,7 +142,12 @@
     "no_work_branch": "The branch this ticket was handed over with is not on origin. Ask your colleague to push it, or start without it.",
     "no_session": "There is no session for this ticket on this host.",
     "agent_busy": "The session is still running. Wait until it is done.",
-    "work_changed": "The work on this host changed meanwhile. Look at it again before you hand it over."
+    "work_changed": "The work on this host has changed since. Look at it again, then repeat the step.",
+    "not_on_base": "The project's folder is not on its default branch. Switch to it, then merge again.",
+    "base_dirty": "The project's folder has uncommitted changes. Commit them or put them away with git stash, then merge again.",
+    "merge_conflict": "The branch conflicts with the default branch. Nothing was changed. Send the ticket back and let the session merge the default branch into its own.",
+    "not_yours": "The ticket has been given to someone else or moved on since. Refresh and look again.",
+    "push_running": "A push of this project is still running."
   },
   "agent": {
     "initializing": "starting",
@@ -165,5 +175,53 @@
     "uncommitted_other": "{{count}} changed files are not committed and would not reach them. Commit them in the session first, or switch the push off.",
     "send": "Assign",
     "sendPush": "Push and assign"
+  },
+  "times": {
+    "worked": "In work: {{time}}",
+    "total": "Reported to closed: {{time}}",
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h {{minutes}} min",
+    "days": "{{days}} d {{hours}} h",
+    "moment": "less than a minute"
+  },
+  "work": {
+    "title": "Changes on this host",
+    "branch": "{{branch}} into {{base}}",
+    "nothing": "{{base}} on this host has all commits of {{branch}}.",
+    "uncommitted_one": "{{count}} changed file is not committed and will not be merged.",
+    "uncommitted_other": "{{count}} changed files are not committed and will not be merged.",
+    "more": "and {{count}} more",
+    "binary": "binary",
+    "merge": "Merge into {{base}}",
+    "mergeHint": "On this host only. Nothing is pushed.",
+    "unpushed_one": "{{base}} has {{count}} commit that is not on origin.",
+    "unpushed_other": "{{base}} has {{count}} commits that are not on origin.",
+    "push": "Push {{base}}",
+    "pushing": "Pushing…",
+    "pushFailed": "The push failed.",
+    "pushAsk_one": "{{count}} commit of {{base}} goes to origin. That is all of what {{base}} has here, not only this ticket.",
+    "pushAsk_other": "{{count}} commits of {{base}} go to origin. That is all of what {{base}} has here, not only this ticket.",
+    "archive": "Archive worktree",
+    "archiveAsk": "Removes the folder of {{branch}} and archives its sessions. The commits stay in {{base}}.",
+    "tell": "Let the session make the changes",
+    "tellHint": "Sends it your note.",
+    "told": "The session has been told.",
+    "notTold": "The ticket was sent back, but its session could not be told: {{reason}}",
+    "mergedOnly": "The work was merged, but the ticket was not changed: {{reason}}"
+  },
+  "create": {
+    "title": "New ticket",
+    "project": "Project",
+    "type": "Type",
+    "priority": "Priority",
+    "name": "Title",
+    "content": "Content",
+    "missing": "Choose a project and fill in the title and the content.",
+    "writing": "The session is writing the ticket…",
+    "failed": "The session did not write a ticket. Open it to see why, or fill in the fields yourself.",
+    "again": "Let the session write it again",
+    "check": "Check the text before you create the ticket: everyone in the project can read it.",
+    "fromSession": "Turn this conversation into a ticket",
+    "language": "English"
   }
 }

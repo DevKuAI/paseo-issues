@@ -3,31 +3,41 @@ import { ticketApi } from "./server/api";
 import { fail, normalizeUrl, readConnection, requireConnection, writeConnection } from "./server/connection";
 import { askForNote, assign, prepare } from "./server/handover";
 import { localPath, matchedPath } from "./server/projects";
-import { choices, sessionsOf, ticketOf } from "./server/sessions";
+import { draftFrom, forgetDraft, readDraft } from "./server/new-ticket";
+import { type Paseo, choices, sessionsOf, ticketOf } from "./server/sessions";
 import { start } from "./server/start";
 import { ticketTools } from "./server/tools";
 import { watch } from "./server/watch";
+import { archive, carryOn, merge, pushBase, resultOf } from "./server/work";
 import {
+  OPEN,
   type Preferences,
   type Scope,
   type Status,
+  archiveWork,
   assignTicket,
+  carryOnTicket,
   commentTicket,
   countMine,
+  createTicket,
   getConnection,
+  getDraft,
   getTicket,
+  getWork,
   listChoices,
   listProjects,
   listTickets,
+  mergeWork,
   moveTicket,
   preferences,
   prepareHandover,
+  pushWork,
   saveConnection,
   startTicket,
+  writeDraft,
   writeHandover,
 } from "./shared/contracts";
 
-const OPEN: readonly Status[] = ["triage", "ready", "working", "needs_info", "review"];
 const SCOPES: Record<Scope, { status: readonly Status[]; assignee?: "me" }> = {
   mine: { status: OPEN, assignee: "me" },
   triage: { status: ["triage"] },
@@ -77,7 +87,7 @@ export default function contribute(server: PluginServerContext) {
   });
   server.handle(countMine, async () => {
     if (!(await readConnection())) return { count: null };
-    return { count: (await (await api()).tickets({ status: ["ready", "working", "review"], assignee: "me" })).tickets.length };
+    return { count: (await (await api()).tickets({ status: ["ready", "working", "review", "accepted"], assignee: "me" })).tickets.length };
   });
   server.handle(getTicket, async ({ server: url, id }, { paseo }) => {
     const connection = await sameServer(url);
@@ -100,6 +110,39 @@ export default function contribute(server: PluginServerContext) {
     return {};
   });
 
+  /** A ticket with the project's folder on this host, for what is done there. */
+  const local = async ({ server: url, id }: { server: string; id: number }, paseo: Paseo) => {
+    const connection = await sameServer(url);
+    const [ticket, { projects }, { projectPaths }] = await Promise.all([ticketApi(connection).ticket(id), paseo.projects.list(), current()]);
+    return [paseo, connection, ticket, localPath(url, ticket.project, projectPaths, projects)] as const;
+  };
+  server.handle(getWork, async (input, { paseo }) => ({ work: await resultOf(...(await local(input, paseo))) }));
+  server.handle(mergeWork, async (input, { paseo }) => {
+    await merge(...(await local(input, paseo)), input);
+    return {};
+  });
+  server.handle(pushWork, async (input, { paseo }) => {
+    await pushBase(...(await local(input, paseo)), input);
+    return {};
+  });
+  server.handle(archiveWork, async (input, { paseo }) => {
+    await archive(...(await local(input, paseo)), input);
+    return {};
+  });
+  server.handle(carryOnTicket, async ({ server: url, id }, { paseo }) => carryOn(paseo, await sameServer(url), id));
+
+  server.handle(createTicket, async ({ server: url, agentId, ...input }) => {
+    const connection = await sameServer(url);
+    const { id } = await ticketApi(connection).create(input);
+    if (agentId) forgetDraft(connection, agentId);
+    return { id };
+  });
+  server.handle(writeDraft, async ({ agentId, language }, { paseo }) => {
+    await draftFrom(paseo, await requireConnection(), agentId, language);
+    return {};
+  });
+  server.handle(getDraft, async ({ agentId }, { paseo }) => readDraft(paseo, await requireConnection(), agentId));
+
   server.handle(prepareHandover, async ({ server: url, id }, { paseo }) => prepare(paseo, await sameServer(url), id));
   server.handle(writeHandover, async ({ server: url, id }, { paseo }) => {
     await askForNote(paseo, await sameServer(url), id);
@@ -111,8 +154,10 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(listProjects, async (_input, { paseo }) => {
-    const [remote, { projects }] = await Promise.all([(await api()).projects(), paseo.projects.list()]);
+    const connection = await requireConnection();
+    const [remote, { projects }] = await Promise.all([ticketApi(connection).projects(), paseo.projects.list()]);
     return {
+      server: connection.url,
       projects: remote.map((project) => ({ ...project, matchedPath: matchedPath(project.repo_url, projects) })),
       local: projects.map((project) => ({ name: project.projectCustomName ?? project.projectDisplayName, path: project.projectRootPath })),
     };

@@ -14,6 +14,8 @@ export const ticket = (change: Partial<Ticket>): Ticket => ({
   external_id: null,
   external_url: null,
   submitter: null,
+  worked_minutes: null,
+  closed_at: null,
   created_at: "2026-12-29T00:00:00Z",
   updated_at: "2026-12-29T00:00:00Z",
   events: [],

@@ -2,13 +2,12 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import type { Me, Status, Ticket, TicketEvent } from "../shared/contracts";
+import { type Me, OPEN, type Ticket, type TicketEvent } from "../shared/contracts";
 import { type TicketApi, ticketApi } from "./api";
 import { type Connection, DATA_DIR, readConnection } from "./connection";
 
 const EVERY_MS = 60_000;
 const FILE = join(DATA_DIR, "seen.json");
-const OPEN: readonly Status[] = ["triage", "ready", "working", "needs_info", "review"];
 
 /** When each ticket of the user had last changed, as of the last look. */
 const seen = z.object({ account: z.string(), tickets: z.record(z.string(), z.string()) });

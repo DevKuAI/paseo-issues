@@ -1,11 +1,16 @@
 import { defineRpc, defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const STATUSES = ["triage", "ready", "working", "needs_info", "review", "done", "rejected"] as const;
+export const STATUSES = ["triage", "ready", "working", "needs_info", "review", "accepted", "done", "rejected"] as const;
 export type Status = (typeof STATUSES)[number];
+/** Tickets that still need something done. */
+export const OPEN: readonly Status[] = ["triage", "ready", "working", "needs_info", "review", "accepted"];
+
+export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
+export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "agent_busy", "work_changed"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_yours", "push_running"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
@@ -57,6 +62,9 @@ export const ticket = z.object({
   external_id: z.string().nullable(),
   external_url: z.string().nullable(),
   submitter: z.string().nullable(),
+  /** Minutes in work up to now, null before anyone started. */
+  worked_minutes: z.number().nullable().default(null),
+  closed_at: z.string().nullable().default(null),
   created_at: z.string(),
   updated_at: z.string(),
   events: z.array(event).optional(),
@@ -65,6 +73,9 @@ export type Ticket = z.infer<typeof ticket>;
 
 export const me = z.object({ id: z.number(), name: z.string(), role: z.string() });
 export type Me = z.infer<typeof me>;
+
+/** Someone else's ticket is theirs to move and to pass on, or an admin's. The server has the last word. */
+export const mayMove = (ticket: Pick<Ticket, "assignee">, user: Pick<Me, "id" | "role">): boolean => user.role === "admin" || !ticket.assignee || ticket.assignee.id === user.id;
 
 export const getConnection = defineRpc({
   name: "connection.get",
@@ -97,6 +108,7 @@ export const countMine = defineRpc({
 const work = z.object({
   path: z.string(),
   branch: z.string(),
+  head: z.string(),
   /** Files changed since the last commit: they would not reach a colleague. */
   uncommitted: z.number(),
   pushed: z.boolean(),
@@ -124,10 +136,70 @@ export const writeHandover = defineRpc({ name: "handover.write", input: which, o
 
 export const assignTicket = defineRpc({
   name: "tickets.assign",
-  /** `push` names the branch the user agreed to push to origin; null hands the ticket over without work. */
-  input: which.extend({ userId: z.number().nullable(), note: z.string(), push: z.string().nullable() }),
+  /** `push` is the branch, and its commit, that the user agreed to push to origin; null hands the ticket over without work. */
+  input: which.extend({ userId: z.number().nullable(), note: z.string(), push: z.object({ branch: z.string(), head: z.string() }).nullable() }),
   output: z.object({}),
 });
+
+const push = z.object({ state: z.enum(["running", "failed"]), text: z.string() });
+export type Push = z.infer<typeof push>;
+
+const commit = z.object({ id: z.string(), subject: z.string() });
+
+const result = z.object({
+  branch: z.string(),
+  head: z.string(),
+  /** The project's branch, as it is on this host. */
+  base: z.string(),
+  baseHead: z.string(),
+  /** Whether the project's branch has all of the ticket's commits. */
+  merged: z.boolean(),
+  commits: z.array(commit),
+  /** Counts are null for binary files. */
+  files: z.array(z.object({ path: z.string(), added: z.number().nullable(), removed: z.number().nullable() })),
+  /** Files changed since the last commit: they are not merged. */
+  uncommitted: z.array(z.string()),
+  /** Whether it has a folder of its own, which can go once the work is merged. */
+  worktree: z.boolean(),
+  /** Commits of the project's branch that origin does not have, as far as known; null without such a branch there. */
+  unpushed: z.array(commit).nullable(),
+  push: push.nullable(),
+});
+export type Result = z.infer<typeof result>;
+
+export const getWork = defineRpc({ name: "work.get", input: which, output: z.object({ work: result.nullable() }) });
+
+/** What the user saw: when it is something else by now, they are asked to look again. */
+const agreed = which.extend({ branch: z.string(), head: z.string(), base: z.string() });
+export type Agreed = Pick<z.infer<typeof agreed>, "branch" | "head" | "base">;
+
+export const mergeWork = defineRpc({ name: "work.merge", input: agreed, output: z.object({}) });
+export const pushWork = defineRpc({ name: "work.push", input: agreed.extend({ baseHead: z.string() }), output: z.object({}) });
+export const archiveWork = defineRpc({ name: "work.archive", input: agreed, output: z.object({}) });
+
+export const carryOnTicket = defineRpc({ name: "work.resume", input: which, output: z.object({ agentId: z.string() }) });
+
+export const createTicket = defineRpc({
+  name: "tickets.create",
+  input: z.object({
+    server: z.string(),
+    /** The project's key. */
+    project: z.string(),
+    type: z.enum(TYPES),
+    priority: z.enum(PRIORITIES),
+    title: z.string().min(1).max(255),
+    content: z.string().min(1).max(50_000),
+    /** The session the text came from, whose draft is then done with. */
+    agentId: z.string().nullable(),
+  }),
+  output: z.object({ id: z.number() }),
+});
+
+export const writeDraft = defineRpc({ name: "draft.write", input: z.object({ agentId: z.string(), /** Its name, for the agent. */ language: z.string().max(50) }), output: z.object({}) });
+
+const newTicketDraft = z.object({ state: draft.shape.state.nullable(), title: z.string(), content: z.string(), project: z.string().nullable() });
+export type NewTicketDraft = z.infer<typeof newTicketDraft>;
+export const getDraft = defineRpc({ name: "draft.get", input: z.object({ agentId: z.string() }), output: newTicketDraft });
 
 const session = z.object({ agentId: z.string(), title: z.string().nullable(), status: z.string() });
 export type Session = z.infer<typeof session>;
@@ -179,6 +251,7 @@ export const listProjects = defineRpc({
   name: "projects.list",
   input: z.object({}),
   output: z.object({
+    server: z.string(),
     projects: z.array(project.extend({ matchedPath: z.string().nullable() })),
     /** Projects of this host, to pick from when none matched. */
     local: z.array(z.object({ name: z.string(), path: z.string() })),

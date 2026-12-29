@@ -37,8 +37,11 @@ Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. F
 | `GET /projects` | `{data: [project]}`, each with its `members` as `{id, name}` |
 | `GET /tickets?status=a,b&assignee=me&per_page=100&cursor=` | `{data: [ticket], next_cursor}` |
 | `GET /tickets/{id}` | a ticket with its `events` |
+| `POST /tickets` `{project, type, priority, title, content}` | the new ticket |
 | `POST /tickets/{id}/status` `{status, note, public}` | the ticket |
 | `POST /tickets/{id}/assignee` `{user_id, note, branch?}` | the ticket; `user_id` null gives it back, `branch` says where the work so far was pushed |
 | `POST /tickets/{id}/comments` `{body, public}` | the ticket |
+
+The statuses are `triage`, `ready`, `working`, `needs_info`, `review`, `accepted` (accepted, not live yet), `done` and `rejected`. A ticket's `worked_minutes` is its time in `working` up to now.
 
 A refusal has a 4xx status and a `message`, which the plugin shows as it is; for 401 it says that the token is not accepted. The server must refuse `working` when someone else took the ticket first.

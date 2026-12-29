@@ -20,7 +20,7 @@ test("both languages have every text, with the same blanks", () => {
 test("someone else's ticket can only be commented on, unless by an admin", () => {
   const theirs = { status: "review", assignee: { id: 2, name: "B" } };
   expect(actionsFor(theirs, { id: 1, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
-  expect(actionsFor(theirs, { id: 1, role: "admin" }).map(({ name }) => name)).toEqual(["done", "return", "comment"]);
+  expect(actionsFor(theirs, { id: 1, role: "admin" }).map(({ name }) => name)).toEqual(["approve", "return", "close", "comment"]);
   expect(actionsFor({ ...theirs, status: "invented" }, { id: 2, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
 });
 

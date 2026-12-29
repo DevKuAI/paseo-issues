@@ -13,6 +13,7 @@ export function useStyles(theme: Theme, compact: boolean) {
     const text = { color: c.foreground, fontSize: base, lineHeight: Math.round(base * 1.5) } as const;
     const small = { fontSize: sm, lineHeight: Math.round(sm * 1.5) } as const;
     const pad = compact ? 12 : 20;
+    const field = { color: c.foreground, fontSize: base, borderWidth: 1, borderColor: c.foregroundMuted, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: c.surface1 } as const;
     return {
       screen: { flex: 1, backgroundColor: c.surface0 },
       bar: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, paddingHorizontal: pad, paddingVertical: 12 },
@@ -36,18 +37,8 @@ export function useStyles(theme: Theme, compact: boolean) {
       buttonPrimaryText: { color: c.surface0, fontSize: base, fontWeight: "500" },
       buttonDangerText: { color: c.statusDanger, fontSize: base },
       disabled: { opacity: 0.5 },
-      input: {
-        color: c.foreground,
-        fontSize: base,
-        borderWidth: 1,
-        borderColor: c.foregroundMuted,
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        minHeight: 110,
-        textAlignVertical: "top",
-        backgroundColor: c.surface1,
-      },
+      line: field,
+      input: { ...field, minHeight: 110, textAlignVertical: "top" },
       placeholder: c.foregroundMuted,
     } as const;
   }, [theme, compact]);
@@ -70,12 +61,12 @@ export function Button(props: { styles: Styles; label: string; onPress(): void; 
   );
 }
 
-export function NoteInput(props: { styles: Styles; label: string; value: string; onChange(value: string): void; hint?: ReactNode; autoFocus?: boolean }) {
+export function NoteInput(props: { styles: Styles; label: string; value: string; onChange(value: string): void; hint?: ReactNode; autoFocus?: boolean; disabled?: boolean }) {
   const { styles } = props;
   return (
     <View style={{ gap: 4 }}>
       <Text style={styles.muted}>{props.label}</Text>
-      <TextInput accessibilityLabel={props.label} style={styles.input} value={props.value} onChangeText={props.onChange} multiline autoFocus={props.autoFocus} />
+      <TextInput accessibilityLabel={props.label} style={styles.input} value={props.value} onChangeText={props.onChange} multiline autoFocus={props.autoFocus} editable={!props.disabled} />
       {props.hint ? <Text style={styles.muted}>{props.hint}</Text> : null}
     </View>
   );

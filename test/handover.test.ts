@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { askForNote, assign, prepare } from "../server/handover";
 import type { Paseo } from "../server/sessions";
+import type { Ticket } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
@@ -12,6 +13,7 @@ let origin: string;
 let cwd: string;
 let sent: { address: string; body: Record<string, unknown> }[];
 let id = 500;
+let given: Partial<Ticket>;
 /** The branch of the ticket at hand. */
 let work: string;
 
@@ -32,6 +34,7 @@ beforeEach(() => {
   id++;
   work = `ticket/${id}`;
   sent = [];
+  given = {};
   const root = mkdtempSync(join(tmpdir(), "paseo-issues-handover-"));
   origin = join(root, "origin.git");
   cwd = join(root, "clone");
@@ -45,12 +48,12 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (address: string, init: { method: string; body?: string }) => {
     if (init.method === "POST") sent.push({ address, body: JSON.parse(init.body ?? "{}") });
     if (address.endsWith("/projects")) return Response.json({ data: [{ id: 1, members: [{ id: 8, name: "Ben" }] }, { id: 2, members: [{ id: 9, name: "Cy" }] }] });
-    return Response.json(ticket({ id }));
+    return Response.json(address.endsWith("/me") ? { id: 7, name: "Ann", role: "member" } : ticket({ id, ...given }));
   });
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const input = (change: object = {}) => ({ server: connection.url, id, userId: 8, note: "", push: work, ...change });
+const input = (change: { push?: { branch: string; head: string } | null; note?: string } = {}) => ({ server: connection.url, id, userId: 8, note: "", push: { branch: work, head: git(cwd, "rev-parse", "HEAD") }, ...change });
 
 test("what can go along is shown first, with the people of that project", async () => {
   writeFileSync(join(cwd, "new"), "");
@@ -63,13 +66,13 @@ test("no branch but the ticket's own is offered or pushed", async () => {
   for (const other of ["main", "feature/other", "ticket/1"]) {
     git(cwd, "checkout", "-q", "-B", other);
     expect((await prepare(daemon(), connection, id)).work).toBeNull();
-    await expect(assign(input({ push: other }), daemon(), connection)).rejects.toThrow("work_changed");
+    await expect(assign(input({ push: { branch: other, head: git(cwd, "rev-parse", "HEAD") } }), daemon(), connection)).rejects.toThrow("work_changed");
   }
   expect(sent).toHaveLength(0);
 
   // Not even when the project's own branch is named like it.
   vi.stubGlobal("fetch", async (address: string) =>
-    Response.json(address.endsWith("/projects") ? { data: [] } : ticket({ id, project: { ...ticket({}).project, default_branch: work } })),
+    Response.json(address.endsWith("/projects") ? { data: [] } : address.endsWith("/me") ? { id: 7, name: "Ann", role: "member" } : ticket({ id, project: { ...ticket({}).project, default_branch: work } })),
   );
   git(cwd, "checkout", "-q", "-B", work);
   expect((await prepare(daemon(), connection, id)).work).toBeNull();
@@ -95,13 +98,22 @@ test("without the user's word nothing is pushed", async () => {
 test("changed work, or a push that fails, leaves the ticket where it is", async () => {
   writeFileSync(join(cwd, "new"), "");
   await expect(assign(input(), daemon(), connection)).rejects.toThrow("work_changed");
-  await expect(assign(input({ push: "ticket/99" }), daemon(), connection)).rejects.toThrow("work_changed");
+  await expect(assign(input({ push: { branch: "ticket/99", head: git(cwd, "rev-parse", "HEAD") } }), daemon(), connection)).rejects.toThrow("work_changed");
   git(cwd, "stash", "-u");
   git(cwd, "remote", "set-url", "origin", "https://ann:hunter2@127.0.0.1:1/x.git");
   const failed = await assign(input(), daemon(), connection).then(() => "", (error: Error) => error.message);
   expect(failed).toContain("git push");
   expect(failed).not.toContain("hunter2");
   expect(sent).toHaveLength(0);
+});
+
+test("only the commits the user saw are pushed, and only for a ticket that is theirs to pass on", async () => {
+  const seen = input();
+  git(cwd, "commit", "-q", "--allow-empty", "-m", "later");
+  await expect(assign(seen, daemon(), connection)).rejects.toThrow("work_changed");
+  given = { assignee: { id: 8, name: "Ben" } };
+  await expect(assign(input(), daemon(), connection)).rejects.toThrow("not_yours");
+  expect(() => git(origin, "rev-parse", "--verify", work)).toThrow();
 });
 
 test("the session writes the note while the user waits", async () => {
