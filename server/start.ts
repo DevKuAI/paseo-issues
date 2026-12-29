@@ -5,6 +5,7 @@ import { type Me, type Preferences, TEXT_LABEL, TICKET_LABEL, type Ticket, type 
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { type Base, findBase, findHandover, freeBranch, headOf } from "./git";
+import { expectSession } from "./owned";
 import { localPath } from "./projects";
 import { firstMessage } from "./prompt";
 import { type Paseo, labelOf, launchConfig, textMark } from "./sessions";
@@ -58,20 +59,25 @@ async function run(input: Input, key: string, connection: Connection, paseo: Pas
   const ticket = resumed ? found : await api.move(input.id, "working");
   // It may have been given to someone else since it was read.
   if (ticket.status !== "working" || !mine(ticket, me)) fail("not_startable");
+  const expected = expectSession({ [TICKET_LABEL]: key, [TEXT_LABEL]: textMark(ticket) });
   const options = {
     title: `#${ticket.id} ${ticket.title}`,
     prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree, carriedOn }),
     config,
-    labels: { [TICKET_LABEL]: key, [TEXT_LABEL]: textMark(ticket) },
+    labels: expected.labels,
     // A create that the client sends again after a reconnect does not make a second agent.
     idempotencyKey: `paseo-issues-${randomUUID()}`,
   };
-  if (!base) return { agentId: (await paseo.agents.create({ ...options, cwd })).id };
+  const failed = (error: unknown): never => {
+    expected.forget();
+    throw error;
+  };
+  if (!base) return { agentId: (await paseo.agents.create({ ...options, cwd }).catch(failed)).id };
 
   const place = `${key} ${cwd} ${base.commit}`;
-  const workspace = (await leftOver(paseo, place, base)) ?? (await newWorktree(paseo, cwd, base, ticket, options.title));
+  const workspace = (await leftOver(paseo, place, base)) ?? (await newWorktree(paseo, cwd, base, ticket, options.title).catch(failed));
   unused.set(place, workspace.id);
-  const agent = await workspace.agents.create(options);
+  const agent = await workspace.agents.create(options).catch(failed);
   unused.delete(place);
   return { agentId: agent.id };
 }

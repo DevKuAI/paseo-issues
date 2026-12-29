@@ -1,4 +1,4 @@
-import { mkdtempSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
@@ -10,6 +10,21 @@ test("a token travels encrypted or within this machine", async () => {
   expect(normalizeUrl("http://127.0.0.1:8000")).toBe("http://127.0.0.1:8000");
   for (const bad of ["", "issues.example.com", "http://issues.example.com", "ftp://x", "https://u:p@example.com", "https://example.com/?a=1"]) {
     expect(() => normalizeUrl(bad), bad).toThrow("bad_url");
+  }
+});
+
+test("a broken file is no connection, and signing in again mends it", async () => {
+  const home = mkdtempSync(join(tmpdir(), "paseo-issues-"));
+  vi.stubEnv("PASEO_HOME", home);
+  const folder = join(home, "plugin-data", "paseo-issues");
+  mkdirSync(folder, { recursive: true });
+  for (const broken of ['{"url":"https://a","tok', '{"url":"https://a"}']) {
+    writeFileSync(join(folder, "connection.json"), broken);
+    vi.resetModules();
+    const { readConnection, writeConnection } = await import("../server/connection");
+    expect(await readConnection()).toBeNull();
+    await writeConnection({ url: "https://a", token: "t" });
+    expect(await readConnection()).toEqual({ url: "https://a", token: "t" });
   }
 });
 

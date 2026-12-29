@@ -212,6 +212,8 @@
     "binary": "binary",
     "merge": "Merge into {{base}}",
     "mergeHint": "On this host only. Nothing is pushed.",
+    "mergeAsk": "Merges {{branch}} into {{base}} on this computer. Nothing is pushed.",
+    "unmerged": "The ticket is accepted, but this work is not in {{base}} on this computer yet.",
     "unpushed_one": "{{base}} has {{count}} commit that is not on origin.",
     "unpushed_other": "{{base}} has {{count}} commits that are not on origin.",
     "push": "Push {{base}}",

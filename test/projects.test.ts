@@ -14,7 +14,7 @@ test.each([
   ["https://github.com/acme/shop/", "remote:github.com/acme/shop"],
   ["git@github.com:acme/shop.git", "remote:github.com/acme/shop"],
   ["ssh://git@github.com:22/acme/shop.git", "remote:github.com/acme/shop"],
-  ["git@codeup.example.com:6a3d/team/finance.git", "remote:codeup.example.com/6a3d/team/finance"],
+  ["git@git.example.com:0a1b/team/books.git", "remote:git.example.com/0a1b/team/books"],
   ["https://git.example.com:8443/Team/Shop.git", "remote:git.example.com:8443/Team/Shop"],
   ["ssh://git@git.example.com:2222/team/shop", "remote:git.example.com:2222/team/shop"],
   ["https://git.example.com/team/caf%C3%A9", "remote:git.example.com/team/café"],

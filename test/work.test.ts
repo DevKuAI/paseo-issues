@@ -3,9 +3,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { remember } from "../server/owned";
 import type { Paseo } from "../server/sessions";
 import { archive, carryOn, merge, pushBase, resultOf } from "../server/work";
-import type { Ticket } from "../shared/contracts";
+import { TICKET_LABEL, type Ticket } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
 // Each step asks Git a dozen things, each a process of its own.
@@ -62,7 +63,8 @@ const colleague = (name: string, text: string) => {
 const see = async (paseo = daemon()) => (await resultOf(paseo, connection, stored, folder)) ?? expect.unreachable("no work");
 const mergeSeen = async () => merge(daemon(), connection, stored, folder, await see());
 
-beforeEach(() => {
+beforeEach(async () => {
+  for (const id of ["a", "b"]) await remember(id, { [TICKET_LABEL]: `${connection.url}#12` });
   [sent, archived, warnings, standing] = [[], [], [], null];
   stored = ticket({ id: 12, status: "review", assignee: me });
   const root = realpathSync(mkdtempSync(join(tmpdir(), "paseo-issues-work-")));
@@ -181,10 +183,20 @@ test("what the user's Git does by habit does not change the outcome, nor does a 
   expect((await see()).merged).toBe(true);
 });
 
-test("only a ticket in review is merged", async () => {
+test("only what was submitted is merged", async () => {
   const work = await see();
   await expect(merge(daemon(), connection, { ...stored, status: "working" }, folder, work)).rejects.toThrow("not_in_review");
   expect((await see()).merged).toBe(false);
+});
+
+test("what was accepted elsewhere can still be merged here", async () => {
+  await merge(daemon(), connection, { ...stored, status: "accepted" }, folder, await see());
+  expect((await see()).merged).toBe(true);
+});
+
+test("a session that only carries the ticket's label is not its work", async () => {
+  const stranger = { agents: { list: async () => ({ entries: [{ agent: { ...session(worktree).agent, id: "stranger", labels: { [TICKET_LABEL]: `${connection.url}#12` } } }] }) } } as unknown as Paseo;
+  expect(await resultOf(stranger, connection, stored, folder)).toBeNull();
 });
 
 test("of two sessions the one that submitted last is reviewed", async () => {

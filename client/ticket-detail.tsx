@@ -176,7 +176,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         ) : null}
 
         {withWork && found.error ? <Text style={styles.danger}>{problem(found.error)}</Text> : null}
-        {work ? <WorkSection styles={styles} target={{ server, id }} work={work} onChanged={changed} /> : null}
+        {work ? <WorkSection styles={styles} target={{ server, id }} work={work} accepted={ticket.status === "accepted"} onChanged={changed} /> : null}
 
         <View style={styles.card}>
           <Markdown>{demote(ticket.content)}</Markdown>

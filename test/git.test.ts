@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, test } from "vitest";
-import { findBase, findHandover, freeBranch, isTicketBranch, whereabouts } from "../server/git";
+import { defaultBranchOf, findBase, findHandover, freeBranch, isTicketBranch, whereabouts } from "../server/git";
 
 let origin: string;
 let cwd: string;
@@ -19,6 +19,13 @@ beforeEach(() => {
   execFileSync("git", ["init", "-q", "-b", "main", origin]);
   commit(origin, "one");
   execFileSync("git", ["clone", "-q", origin, cwd], { stdio: "pipe" });
+});
+
+test("the default branch is what origin says, not what is checked out", async () => {
+  git(cwd, "checkout", "-q", "-b", "feature/x");
+  expect(await defaultBranchOf(cwd)).toBe("main");
+  git(cwd, "remote", "set-head", "origin", "--delete");
+  expect(await defaultBranchOf(cwd)).toBeNull();
 });
 
 test("a branch name that is taken gets a number", async () => {

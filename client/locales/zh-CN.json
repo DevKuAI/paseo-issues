@@ -210,6 +210,8 @@
     "binary": "二进制",
     "merge": "合并到 {{base}}",
     "mergeHint": "只在本机合并，不会推送。",
+    "mergeAsk": "将把 {{branch}} 合并到本机的 {{base}}，不会推送。",
+    "unmerged": "工单已验收，但这些改动还没合并到本机的 {{base}}。",
     "unpushed_other": "{{base}} 有 {{count}} 个提交还没推送到 origin。",
     "push": "推送 {{base}}",
     "pushing": "推送中…",

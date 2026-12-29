@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -42,10 +43,18 @@ let cached: Connection | null | undefined;
 
 export async function readConnection(): Promise<Connection | null> {
   if (cached !== undefined) return cached;
+  let text: string;
   try {
-    cached = connection.parse(JSON.parse(await readFile(FILE, "utf8")));
+    text = await readFile(FILE, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") cached = null;
+    // Not to be read just now is read again next time.
+    return null;
+  }
+  try {
+    cached = connection.parse(JSON.parse(text));
+  } catch {
+    // A broken file is no connection: the user signs in again, and no session fails to open over it.
     cached = null;
   }
   return cached;
@@ -55,12 +64,16 @@ export async function requireConnection(): Promise<Connection> {
   return (await readConnection()) ?? fail("not_connected");
 }
 
-/** Written apart and moved into place, readable by this user alone: it holds the token. */
-export async function writeConnection(next: Connection): Promise<void> {
+/** Written apart and moved into place, readable by this user alone. */
+export async function writePrivate(file: string, text: string): Promise<void> {
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
-  const draft = `${FILE}.${process.pid}`;
-  await writeFile(draft, JSON.stringify(next), { mode: 0o600 });
+  const draft = `${file}.${randomUUID()}`;
+  await writeFile(draft, text, { mode: 0o600 });
   await chmod(draft, 0o600);
-  await rename(draft, FILE);
+  await rename(draft, file);
+}
+
+export async function writeConnection(next: Connection): Promise<void> {
+  await writePrivate(FILE, JSON.stringify(next));
   cached = next;
 }

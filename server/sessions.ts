@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import { type Choice, type Session, TEXT_LABEL, TICKET_LABEL, type Ticket, plain } from "../shared/contracts";
 import { fail } from "./connection";
+import { ownLabels } from "./owned";
 
 export type Paseo = PluginHandlerContext["paseo"];
 
@@ -31,9 +32,12 @@ export const SUBMITTED = "paseo-issues.submitted";
 
 /** A ticket's agents, the one that started or submitted last first. */
 export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string; workspaceId: string | null; labels: Record<string, string> })[]> {
-  const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: labelOf(url, id) } } });
-  return entries
-    .map(({ agent }) => agent)
+  const label = labelOf(url, id);
+  const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: label } } });
+  // An agent may have put the label on another one: only what this plugin started counts.
+  const own = await Promise.all(entries.map(async ({ agent }) => ({ ...agent, labels: await ownLabels(agent.id) })));
+  return own
+    .flatMap((agent) => (agent.labels?.[TICKET_LABEL] === label ? [{ ...agent, labels: { ...agent.labels } }] : []))
     .sort((a, b) => lastOf(b).localeCompare(lastOf(a)))
     .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd, workspaceId: agent.workspaceId ?? null, labels: agent.labels }));
 }

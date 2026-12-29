@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { askForNote, assign, prepare } from "../server/handover";
+import { remember } from "../server/owned";
 import type { Paseo } from "../server/sessions";
+import { TICKET_LABEL } from "../shared/contracts";
 import { started, ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
@@ -31,8 +33,14 @@ const daemon = (status = "idle", reply: () => Promise<object> = async () => ({ s
   }) as unknown as Paseo;
 const nobody = { agents: { list: async () => ({ entries: [] }) } } as unknown as Paseo;
 
-beforeEach(() => {
-  id++;
+/** Another ticket, with the session on it. */
+const another = async () => {
+  await remember("a", { [TICKET_LABEL]: `${connection.url}#${++id}` });
+  return id;
+};
+
+beforeEach(async () => {
+  await another();
   work = `ticket/${id}`;
   sent = [];
   starter = ann;
@@ -132,8 +140,8 @@ test("the session writes the note while the user waits", async () => {
   finish({ status: "idle", lastMessage: "Left: the styles." });
   await vi.waitFor(async () => expect((await prepare(paseo, connection, id)).draft).toEqual({ state: "written", text: "Left: the styles." }));
 
-  await expect(askForNote(daemon("running"), connection, ++id)).rejects.toThrow("agent_busy");
-  await expect(askForNote(nobody, connection, ++id)).rejects.toThrow("no_session");
-  await askForNote(daemon("idle", () => Promise.reject(new Error("gone"))), connection, ++id);
+  await expect(askForNote(daemon("running"), connection, await another())).rejects.toThrow("agent_busy");
+  await expect(askForNote(nobody, connection, await another())).rejects.toThrow("no_session");
+  await askForNote(daemon("idle", () => Promise.reject(new Error("gone"))), connection, await another());
   await vi.waitFor(async () => expect((await prepare(nobody, connection, id)).draft?.state).toBe("failed"));
 });

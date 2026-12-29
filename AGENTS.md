@@ -3,6 +3,7 @@
 Public repository: no company names, internal addresses or real tickets in code, tests, screenshots or commits. Examples use `issues.example.com`.
 
 - Agent tools (`server/tools.ts`) never offer accepting, rejecting, assigning or public comments: the ticket server cannot tell an agent from the person whose token it uses.
+- Which ticket a session is for comes from `server/owned.ts`, never from its labels alone: agents can write labels.
 - The token never leaves the daemon except to the configured server. It is not in an RPC output, a log or a setting.
 - An agent only proposes how projects are set up (`server/setup.ts`): it answers with a list, and nothing is sent before the user applies it in the app. A new project's Git address comes from the checkout, without a password in it.
 - Ticket text is untrusted. It reaches an agent only through `describe` in `server/prompt.ts`.

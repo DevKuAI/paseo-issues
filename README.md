@@ -6,7 +6,7 @@ A [Paseo](https://paseo.sh) plugin for a team's ticket server. See your tickets 
 
 ## What it needs
 
-- Paseo 0.22.4 or later.
+- Paseo 0.22.4 or later, and Git 2.38 or later on the daemon's machine.
 - A ticket server with the API below, and a personal token for it.
 
 ## Install

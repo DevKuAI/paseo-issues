@@ -39,8 +39,9 @@ async function seen(paseo: Paseo, connection: Connection, ticket: Ticket, folder
 
 /** Merges a ticket's work into the project's branch in the project's folder. Nothing leaves this host. */
 export async function merge(paseo: Paseo, connection: Connection, ticket: Ticket, folder: string | null, agreed: Agreed): Promise<void> {
-  // Asked before anything changes here: the server would refuse to accept it only afterwards.
-  if (ticket.status !== "review") return fail("not_in_review");
+  // Asked before anything changes here: the server would refuse to accept it only afterwards. What was accepted
+  // elsewhere, by a colleague or in the panel, is still to be merged here.
+  if (ticket.status !== "review" && ticket.status !== "accepted") return fail("not_in_review");
   const work = await seen(paseo, connection, ticket, folder, agreed);
   if (!work.result.merged) await mergeInto(work.folder, agreed.base, agreed.head, agreed.branch);
 }

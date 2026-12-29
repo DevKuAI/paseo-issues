@@ -6,6 +6,7 @@ import { askForNote, assign, prepare } from "./server/handover";
 import { begin, poll } from "./server/login";
 import { localPath, matchedPath } from "./server/projects";
 import { draftFrom, forgetDraft, readDraft } from "./server/new-ticket";
+import { ownLabels } from "./server/owned";
 import { type Paseo, choices, sessionsOf, ticketOf } from "./server/sessions";
 import { apply, askPlan, checkouts, fetchMissing, readPlan } from "./server/setup";
 import { start } from "./server/start";
@@ -214,9 +215,9 @@ export default function contribute(server: PluginServerContext) {
   server.handle(startTicket, async (input, { paseo }) => start(input, await sameServer(input.server), paseo, await current()));
 
   server.addHook("agent.open.before", async ({ request }) => {
-    const connection = await readConnection();
-    if (!connection || ticketOf(request.labels, connection.url) === null) return;
-    return { ...request, tools: [...request.tools, ...ticketTools(request.labels)] };
+    const [connection, labels] = await Promise.all([readConnection(), ownLabels(request.agentId, request.labels)]);
+    if (!connection || !labels || ticketOf(labels, connection.url) === null) return;
+    return { ...request, tools: [...request.tools, ...ticketTools(labels)] };
   });
 
   return watcher.stop;
