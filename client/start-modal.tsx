@@ -2,9 +2,9 @@ import { useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Modal, SettingsSelect, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { type Ticket, listChoices, preferences, startTicket } from "../shared/contracts";
-import { Button, NoteInput, type Styles } from "./kit";
+import { Button, NoteInput, Options, type Styles, webAria } from "./kit";
 import { useWords } from "./messages";
 
 export function StartModal(props: { styles: Styles; server: string; ticket: Ticket; localPath: string; onClose(): void; onStarted(agentId: string): void }) {
@@ -22,7 +22,8 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
   // The same for every try from this dialog: when only the answer got lost, trying again finds the session.
   const [requestId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-  const all = [...(choices.data?.profiles ?? []), ...(choices.data?.models ?? [])];
+  const { profiles = [], models = [] } = choices.data ?? {};
+  const all = [...profiles, ...models];
   const choice = all.find((item) => item.id === (picked ?? saved?.lastChoice));
   const worktree = worktreePicked ?? saved?.startInWorktree ?? true;
   const run = useRpc(startTicket);
@@ -39,16 +40,6 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
     },
     onError: (error) => toast.error(problem(error)),
   });
-  const select = (label: string, items: typeof all) =>
-    items.length ? (
-      <SettingsSelect
-        label={label}
-        value={items.some((item) => item.id === choice?.id) ? (choice?.id ?? "") : ""}
-        options={[{ label: t("start.none"), value: "" }, ...items.map((item) => ({ label: item.label, value: item.id }))]}
-        onValueChange={(value) => value && setPicked(value)}
-      />
-    ) : null;
-
   return (
     <Modal title={t("start.title", { id: ticket.id })} open onOpenChange={(open) => !open && props.onClose()}>
       <Modal.Content>
@@ -60,13 +51,57 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
             <Button styles={styles} label={t("retry")} disabled={choices.isFetching} onPress={() => void choices.refetch()} />
           </View>
         ) : null}
-        {select(t("start.profile"), choices.data?.profiles ?? [])}
-        {select(t("start.model"), choices.data?.models ?? [])}
-        <SettingsSwitch label={t("start.worktree")} hint={t("start.in", { path: props.localPath })} value={worktree} onValueChange={setWorktree} />
+        {profiles.length ? (
+          <View role="group" aria-label={t("start.profile")} style={{ gap: 8 }}>
+            <Text style={styles.muted}>{t("start.profile")}</Text>
+            {profiles.map((item) => {
+              const active = item.id === choice?.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  accessibilityState={{ selected: active }}
+                  {...webAria({ "aria-pressed": active })}
+                  onPress={() => setPicked(item.id)}
+                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, hovered && styles.hover, active && styles.optionActive]}
+                >
+                  <Text style={[styles.title, active && styles.chipActiveText]}>{item.label}</Text>
+                  {item.notes ? (
+                    <Text style={styles.muted} numberOfLines={2}>
+                      {item.notes}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        {models.length ? (
+          <SettingsSelect
+            label={profiles.length ? t("start.otherModel") : t("start.model")}
+            value={models.some((item) => item.id === choice?.id) ? (choice?.id ?? "") : ""}
+            options={[{ label: t("start.none"), value: "" }, ...models.map((item) => ({ label: item.label, value: item.id }))]}
+            onValueChange={(value) => value && setPicked(value)}
+          />
+        ) : null}
+        <View style={{ gap: 4 }}>
+          <Options
+            styles={styles}
+            label={t("start.where")}
+            value={worktree ? "worktree" : "folder"}
+            options={[
+              { value: "worktree", label: t("start.worktree") },
+              { value: "folder", label: t("start.folder") },
+            ]}
+            onChange={(value) => setWorktree(value === "worktree")}
+          />
+          <Text style={styles.muted}>{t(worktree ? "start.worktreeOf" : "start.in", { path: props.localPath })}</Text>
+        </View>
         {worktree && ticket.branch ? <SettingsSwitch label={t("start.continue")} hint={t("start.continueHint", { branch: ticket.branch })} value={continueWork} onValueChange={setContinue} /> : null}
         <NoteInput styles={styles} label={t("start.instructions")} value={instructions} onChange={setInstructions} hint={t("start.instructionsHint")} />
         <View style={styles.row}>
-          <Button styles={styles} kind="primary" label={start.isPending ? t("start.starting") : t("start.go")} disabled={start.isPending || !choice} onPress={() => start.mutate()} />
+          <Button styles={styles} kind="primary" label={start.isPending ? t("start.starting") : choice ? t("start.goWith", { name: choice.label }) : t("start.noChoice")} disabled={start.isPending || !choice} onPress={() => start.mutate()} />
           <Button styles={styles} label={t("cancel")} onPress={props.onClose} />
         </View>
       </Modal.Content>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type Me, type Person, type Project, type Status, type Ticket, me, project, ticket } from "../shared/contracts";
+import { changed } from "./changes";
 import { type Connection, fail } from "./connection";
 
 const TIMEOUT_MS = 15_000;
@@ -41,6 +42,7 @@ export function ticketApi({ url, token }: Connection) {
       const message = z.object({ message: z.string().min(1) }).safeParse(data);
       throw new Error(message.success ? message.data.message : `HTTP ${response.status}`);
     }
+    if (body !== undefined) changed();
     const parsed = schema.safeParse(data);
     return parsed.success ? parsed.data : fail("not_a_ticket_server");
   }

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { actionsFor } from "../client/actions";
+import { actionsFor, canStart } from "../client/actions";
 import { answer } from "../client/messages";
 import en from "../client/locales/en.json";
 import zhCN from "../client/locales/zh-CN.json";
-import { ERROR_CODES, STATUSES } from "../shared/contracts";
+import { ERROR_CODES, STATUSES, concerns } from "../shared/contracts";
 
 const keys = (value: object, path = ""): string[] =>
   Object.entries(value).flatMap(([key, inner]) => (typeof inner === "string" ? [`${path}${key}`] : keys(inner as object, `${path}${key}.`)));
@@ -22,6 +22,16 @@ test("someone else's ticket can only be commented on, unless by an admin", () =>
   expect(actionsFor(theirs, { id: 1, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
   expect(actionsFor(theirs, { id: 1, role: "admin" }).map(({ name }) => name)).toEqual(["approve", "return", "close", "comment"]);
   expect(actionsFor({ ...theirs, status: "invented" }, { id: 2, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
+});
+
+test("what concerns the user is theirs or nobody's, and only that can be started", () => {
+  const me = { id: 1 };
+  const [mine, theirs] = [{ id: 1, name: "A" }, { id: 2, name: "B" }];
+  expect([mine, null, theirs].map((assignee) => concerns({ assignee }, me))).toEqual([true, true, false]);
+  const starts = (status: string) => [mine, null, theirs].map((assignee) => canStart({ status, assignee }, me));
+  expect(starts("ready")).toEqual([true, true, false]);
+  expect(starts("working")).toEqual([true, false, false]);
+  expect(starts("triage")).toEqual([false, false, false]);
 });
 
 /** An error as the app gets it from a handler of the daemon. */

@@ -55,9 +55,9 @@ export async function choices(paseo: Paseo): Promise<{ profiles: Choice[]; model
   return {
     profiles: profiles
       .filter((profile) => modelOf(profile, providers))
-      .map((profile) => ({ id: `profile:${profile.id}`, label: profile.name ?? profile.id })),
+      .map((profile) => ({ id: `profile:${profile.id}`, label: profile.name ?? profile.id, notes: profile.notes || null })),
     models: providers.flatMap((entry) =>
-      (entry.models ?? []).map((model) => ({ id: `model:${entry.provider}/${model.id}`, label: `${entry.label ?? entry.provider} · ${model.label}` })),
+      (entry.models ?? []).map((model) => ({ id: `model:${entry.provider}/${model.id}`, label: `${entry.label ?? entry.provider} · ${model.label}`, notes: null })),
     ),
   };
 }

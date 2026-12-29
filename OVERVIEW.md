@@ -8,8 +8,9 @@ Ticket projects are matched to the projects on your host by their Git address, w
 
 ## What you can do
 
-- See your tickets, those that wait for triage, and all open ones. The sidebar shows how many wait for you.
-- Create a ticket, or type `/ticket` in a session to have the agent turn the conversation into one. You check the text before it is sent.
+- See the open tickets that are yours or free to take, or everyone's. Search them, and filter by status and project. A card in the sidebar counts them by status; it can be turned off.
+- See in the list which sessions are running or need you, and talk to a session without leaving its ticket.
+- Create a ticket, or type `/ticket` in a session to have the agent turn the conversation into one, or `/ticket` and a text to start with that. You check the text before it is sent.
 - Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back. When you send it back, your reason can go straight to its session, which then makes the changes.
 - Review the commits and changed files of the ticket's branch, and merge them into the project's default branch when you accept. The merge stays on this machine. When both branches have new commits, the merge commit is made without your local commit hooks; your push hooks run as usual. With a conflict, or with uncommitted changes in the project folder, nothing is touched.
 - After a merge, push the default branch and archive the ticket's worktree, each once you confirm. The push sends every commit of that branch that origin does not have, and the dialog says how many.

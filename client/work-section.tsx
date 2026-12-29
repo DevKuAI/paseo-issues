@@ -17,7 +17,7 @@ export function WorkSection(props: { styles: Styles; target: { server: string; i
   const { branch, base, files, commits } = work;
   const pushing = work.push?.state === "running";
   return (
-    <View style={styles.section}>
+    <View style={styles.card}>
       <Text style={styles.title}>{t("work.title")}</Text>
       <Text style={styles.muted}>{work.merged ? t("work.nothing", { branch, base }) : t("work.branch", { branch, base })}</Text>
       {work.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: work.uncommitted.length })}</Text> : null}

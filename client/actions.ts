@@ -30,6 +30,10 @@ const MOVES: Record<Status, readonly Action[]> = {
   rejected: [REOPEN],
 };
 
+/** Whether the user can have an agent work on it: theirs, or nobody's yet. */
+export const canStart = (ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id">): boolean =>
+  ticket.assignee?.id === me.id ? ticket.status === "ready" || ticket.status === "working" : !ticket.assignee && ticket.status === "ready";
+
 /** What the user may do with a ticket besides passing it on. Anyone may comment. */
 export function actionsFor(ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id" | "role">): readonly Action[] {
   return [...(mayMove(ticket, me) ? (MOVES[ticket.status as Status] ?? []) : []), COMMENT];

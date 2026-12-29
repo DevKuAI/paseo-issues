@@ -9,6 +9,8 @@ import { useStyles } from "./kit";
 import { useWords } from "./messages";
 
 const QUERY_KEY = ["paseo-issues"];
+/** Where each feature is, so that the settings are a map of the plugin too. */
+const GUIDE = ["list", "work", "review", "handover", "command", "keys", "data"] as const;
 
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const styles = useStyles(theme, layout.compact);
@@ -108,7 +110,21 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           </SettingsCard>
         </SettingsSection>
       ) : null}
+      {settings.status === "ready" ? (
+        <SettingsSection title={t("settings.sidebar")}>
+          <SettingsCard>
+            <SettingsSwitch label={t("settings.overview")} hint={t("settings.overviewHint")} value={settings.values.sidebarOverview} onValueChange={(sidebarOverview) => void save({ sidebarOverview })} />
+          </SettingsCard>
+        </SettingsSection>
+      ) : null}
       {settings.saveError ? <Text style={styles.danger}>{problem(settings.saveError)}</Text> : null}
+      <SettingsSection title={t("guide.title")}>
+        <SettingsCard>
+          {GUIDE.map((key) => (
+            <SettingsRow key={key} label={t(`guide.${key}`)} hint={t(`guide.${key}Hint`)} />
+          ))}
+        </SettingsCard>
+      </SettingsSection>
     </>
   );
 }

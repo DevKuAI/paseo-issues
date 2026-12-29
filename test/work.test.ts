@@ -8,6 +8,9 @@ import { archive, carryOn, merge, pushBase, resultOf } from "../server/work";
 import type { Ticket } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
+// Each step asks Git a dozen things, each a process of its own.
+vi.setConfig({ testTimeout: 20_000 });
+
 const connection = { url: "https://issues.example.com", token: "t" };
 const me = { id: 7, name: "Ann", role: "member" };
 let origin: string;
@@ -232,15 +235,20 @@ test("a worktree goes only when all its work is merged, and Paseo does not objec
   standing = null;
   // Another session's worktree at the very same commit is not the one the user saw.
   await expect(archive(daemon(), connection, stored, folder, { ...(await see()), branch: "ticket/12-2" })).rejects.toThrow("work_changed");
-  hook("pre-push", "sleep 1");
-  await pushBase(daemon(), connection, stored, folder, await see());
-  await expect(put()).rejects.toThrow("push_running");
-  await vi.waitFor(async () => expect((await see()).push).toBeNull(), 5_000);
   warnings = [{ message: "A terminal is running" }];
   await expect(put()).rejects.toThrow("A terminal is running");
   warnings = [];
   await put();
   expect(archived).toEqual(["wks"]);
+});
+
+test("a worktree stays while a push runs, whose outcome is told beside it", async () => {
+  await mergeSeen();
+  const work = await see();
+  hook("pre-push", "sleep 1");
+  await pushBase(daemon(), connection, stored, folder, work);
+  await expect(archive(daemon(), connection, stored, folder, work)).rejects.toThrow("push_running");
+  await vi.waitFor(async () => expect((await see()).push).toBeNull(), 5_000);
 });
 
 test("the project's own folder is never archived", async () => {

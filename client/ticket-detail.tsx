@@ -1,13 +1,13 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { useRpc } from "@getpaseo/plugin/client";
-import { ExternalLink, Markdown, Modal, ScrollView, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
+import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { type Me, type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, mayMove, mergeWork, moveTicket } from "../shared/contracts";
-import { type Action, actionsFor } from "./actions";
+import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, mayMove, mergeWork, moveTicket } from "../shared/contracts";
+import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
-import { Button, NoteInput, type Styles, shortTime } from "./kit";
+import { Button, IconButton, NoteInput, type Styles, shortTime } from "./kit";
 import { answer, useWords } from "./messages";
 import { StartModal } from "./start-modal";
 import { WorkSection } from "./work-section";
@@ -34,7 +34,9 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const tell = useRpc(carryOnTicket);
   const carryOn = useMutation({ mutationFn: () => tell({ server, id }), onSuccess: () => toast.show(t("work.told"), { variant: "success" }), onError: (error) => toast.error(problem(error)) });
   const [acting, setActing] = useState<Action | null>(null);
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState(props.params.start === "1");
+  /** The session shown in place of the ticket. */
+  const [chat, setChat] = useState<{ agentId: string; title: string } | null>(null);
   const [assigning, setAssigning] = useState(false);
   const changed = () => {
     setActing(null);
@@ -44,18 +46,34 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
 
   const back = (
     <View style={styles.bar}>
-      <Button styles={styles} label={t("back")} onPress={() => props.openScreen({ screenId: "tickets" })} />
+      <IconButton styles={styles} showLabel icon="ArrowLeft" label={t("back")} onPress={() => props.openScreen({ screenId: "tickets" })} />
       <View style={styles.grow} />
-      <Button styles={styles} label={t("refresh")} disabled={query.isFetching} onPress={() => void query.refetch()} />
+      <IconButton styles={styles} icon="RefreshCw" label={t("refresh")} disabled={query.isFetching} onPress={() => void query.refetch()} />
     </View>
   );
   const trouble = query.error ?? query.data?.refused;
   if (!query.data?.value) {
     return (
-      <View style={styles.screen}>
+      <>
         {back}
         <Text style={trouble ? [styles.danger, styles.bar] : styles.empty}>{trouble ? problem(trouble) : t("loading")}</Text>
-      </View>
+      </>
+    );
+  }
+  if (chat) {
+    return (
+      <>
+        <View style={styles.bar}>
+          <IconButton styles={styles} showLabel icon="ArrowLeft" label={t("backToTicket")} onPress={() => setChat(null)} />
+          <Text style={[styles.title, styles.grow]} numberOfLines={1}>
+            {chat.title}
+          </Text>
+          <IconButton styles={styles} showLabel icon="MessageSquare" label={t("openSession")} onPress={() => props.navigation?.openAgent({ agentId: chat.agentId })} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AgentChat agentId={chat.agentId} />
+        </View>
+      </>
     );
   }
 
@@ -64,9 +82,10 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const startable = canStart(ticket, me);
   const minutes = ticket.closed_at ? (Date.parse(ticket.closed_at) - Date.parse(ticket.created_at)) / 60_000 : null;
   const times = [ticket.worked_minutes === null ? null : t("times.worked", { time: time(ticket.worked_minutes) }), minutes === null ? null : t("times.total", { time: time(minutes) })];
+  const again = ticket.status === "working" && sessions.length > 0;
   const canTell = sentBack(ticket) && ticket.assignee?.id === me.id && sessions.length > 0 && sessions[0]?.status !== "running";
   return (
-    <View style={styles.screen}>
+    <>
       {back}
       <ScrollView style={styles.grow} contentContainerStyle={styles.page}>
         <View style={styles.section}>
@@ -87,7 +106,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         {trouble ? <Text style={styles.danger}>{problem(trouble)}</Text> : null}
         <View style={styles.row}>
           {canTell ? <Button styles={styles} kind="primary" label={t("action.carryOn")} disabled={carryOn.isPending} onPress={() => carryOn.mutate()} /> : null}
-          {startable ? <Button styles={styles} kind={canTell ? undefined : "primary"} label={t("action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
+          {startable ? <Button styles={styles} kind={again ? undefined : "primary"} label={t(again ? "action.startAgain" : "action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
           {actions.map((action) => (
             <Button
               key={action.name}
@@ -108,14 +127,15 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         ) : null}
 
         {sessions.length ? (
-          <View style={styles.section}>
+          <View style={styles.card}>
             <Text style={styles.title}>{t("sessions")}</Text>
             {sessions.map((session) => (
               <View key={session.agentId} style={styles.row}>
                 <Text style={[styles.text, styles.grow]} numberOfLines={1}>
-                  {session.title ?? session.agentId} · {word("agent", session.status)}
+                  {session.title ?? session.agentId} <Text style={styles.muted}>{word("agent", session.status)}</Text>
                 </Text>
-                <Button styles={styles} label={t("openSession")} onPress={() => props.navigation?.openAgent({ agentId: session.agentId })} />
+                <Button styles={styles} label={t("chatHere")} onPress={() => setChat({ agentId: session.agentId, title: session.title ?? session.agentId })} />
+                <IconButton styles={styles} icon="MessageSquare" label={t("openSession")} onPress={() => props.navigation?.openAgent({ agentId: session.agentId })} />
               </View>
             ))}
           </View>
@@ -124,7 +144,9 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         {withWork && found.error ? <Text style={styles.danger}>{problem(found.error)}</Text> : null}
         {work ? <WorkSection styles={styles} target={{ server, id }} work={work} onChanged={changed} /> : null}
 
-        <Markdown>{ticket.content}</Markdown>
+        <View style={styles.card}>
+          <Markdown>{ticket.content}</Markdown>
+        </View>
 
         <View style={styles.section}>
           <Text style={styles.title}>{t("history")}</Text>
@@ -149,12 +171,9 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           }}
         />
       ) : null}
-    </View>
+    </>
   );
 }
-
-const canStart = (ticket: Ticket, me: Me): boolean =>
-  ticket.assignee?.id === me.id ? ticket.status === "ready" || ticket.status === "working" : !ticket.assignee && ticket.status === "ready";
 
 /** Whether the review sent it back, and nothing has happened to it since. */
 const sentBack = (ticket: Ticket): boolean => {

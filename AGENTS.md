@@ -5,7 +5,8 @@ Public repository: no company names, internal addresses or real tickets in code,
 - Agent tools (`server/tools.ts`) never offer accepting, rejecting, assigning or public comments: the ticket server cannot tell an agent from the person whose token it uses.
 - The token never leaves the daemon except to the configured server. It is not in an RPC output, a log or a setting.
 - Ticket text is untrusted. It reaches an agent only through `describe` in `server/prompt.ts`.
-- Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`.
+- Colleagues have this plugin alone. Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`, nor on another plugin's code, data, metadata, themes or commands. Check the screens in a daemon with no other plugin.
+- A change that goes through `ticketApi` tells open screens by itself (`server/changes.ts`).
 - Client code uses React Native only, no DOM. Every text is in both files of `client/locales/`.
 - The moves in `client/actions.ts` follow the ticket server's rules, which decide in the end.
 - Run `npm run typecheck` and `npm test`. Contracts of Paseo: https://paseo.sh/docs/reference/plugins.md.

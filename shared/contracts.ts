@@ -1,4 +1,4 @@
-import { defineRpc, defineSettings } from "@getpaseo/plugin";
+import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 
 export const STATUSES = ["triage", "ready", "working", "needs_info", "review", "accepted", "done", "rejected"] as const;
@@ -93,17 +93,23 @@ export const saveConnection = defineRpc({
 
 export const listTickets = defineRpc({
   name: "tickets.list",
-  input: z.object({ scope: z.enum(["mine", "triage", "open"]) }),
-  output: z.object({ server: z.string(), tickets: z.array(ticket), truncated: z.boolean() }),
+  input: z.object({}),
+  /** The open ones, the last changed first. */
+  output: z.object({ server: z.string(), me, tickets: z.array(ticket), truncated: z.boolean() }),
 });
-export type Scope = z.infer<(typeof listTickets)["input"]>["scope"];
 
-export const countMine = defineRpc({
+/** Whether a ticket is the user's, or anyone's to take. */
+export const concerns = (ticket: Pick<Ticket, "assignee">, user: Pick<Me, "id">): boolean => !ticket.assignee || ticket.assignee.id === user.id;
+
+export const countTickets = defineRpc({
   name: "tickets.count",
   input: z.object({}),
-  /** null while the plugin is not connected. */
-  output: z.object({ count: z.number().nullable() }),
+  /** By status, of the open tickets that concern the user; null while the plugin is not connected. */
+  output: z.object({ counts: z.record(z.string(), z.number()).nullable() }),
 });
+
+/** Says that something changed, and not what: whoever shows tickets reads them again. */
+export const watchTickets = defineSubscription({ name: "tickets.watch", input: z.object({}), event: z.object({}) });
 
 const work = z.object({
   path: z.string(),
@@ -223,7 +229,7 @@ export const commentTicket = defineRpc({
   output: z.object({}),
 });
 
-const choice = z.object({ id: z.string(), label: z.string() });
+const choice = z.object({ id: z.string(), label: z.string(), notes: z.string().nullable() });
 export type Choice = z.infer<typeof choice>;
 
 export const listChoices = defineRpc({
@@ -266,6 +272,8 @@ export const preferences = defineSettings({
     /** Put before the first message of a session, for hosts whose rules look at how it starts. */
     promptPrefix: z.string().default(""),
     startInWorktree: z.boolean().default(true),
+    /** Show the counts by status in the sidebar, not only one row. */
+    sidebarOverview: z.boolean().default(true),
     /** By `pathKey`: a folder on this host, for projects that the Git address does not find. */
     projectPaths: z.record(z.string(), z.string()).default({}),
     /** The choice used last, offered first the next time. */

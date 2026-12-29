@@ -1,5 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { ticketApi } from "./server/api";
+import { changed, onChange } from "./server/changes";
 import { fail, normalizeUrl, readConnection, requireConnection, writeConnection } from "./server/connection";
 import { askForNote, assign, prepare } from "./server/handover";
 import { localPath, matchedPath } from "./server/projects";
@@ -12,13 +13,12 @@ import { archive, carryOn, merge, pushBase, resultOf } from "./server/work";
 import {
   OPEN,
   type Preferences,
-  type Scope,
-  type Status,
   archiveWork,
   assignTicket,
   carryOnTicket,
   commentTicket,
-  countMine,
+  concerns,
+  countTickets,
   createTicket,
   getConnection,
   getDraft,
@@ -34,15 +34,10 @@ import {
   pushWork,
   saveConnection,
   startTicket,
+  watchTickets,
   writeDraft,
   writeHandover,
 } from "./shared/contracts";
-
-const SCOPES: Record<Scope, { status: readonly Status[]; assignee?: "me" }> = {
-  mine: { status: OPEN, assignee: "me" },
-  triage: { status: ["triage"] },
-  open: { status: OPEN },
-};
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(preferences);
@@ -51,7 +46,6 @@ export default function contribute(server: PluginServerContext) {
     return state.status === "ready" ? state.values : preferences.schema.parse({});
   };
   const watcher = watch(server);
-  const api = async () => ticketApi(await requireConnection());
   /** The connection, if it is still the one the app took the ticket from: #12 is another ticket elsewhere. */
   const sameServer = async (url: string) => {
     const connection = await requireConnection();
@@ -75,19 +69,27 @@ export default function contribute(server: PluginServerContext) {
     const me = await ticketApi({ url, token }).me();
     if (me.role === "service") fail("service_token");
     await writeConnection({ url, token });
+    changed();
     // What waits now is known from here on; what comes after is news.
     watcher.look();
     return { me };
   });
 
-  server.handle(listTickets, async ({ scope }) => {
+  server.handle(watchTickets, (_input, { push, signal }) => onChange(signal, () => void push({})));
+  server.handle(listTickets, async () => {
     const connection = await requireConnection();
-    const { tickets, truncated } = await ticketApi(connection).tickets(SCOPES[scope]);
-    return { server: connection.url, tickets: tickets.sort((a, b) => b.updated_at.localeCompare(a.updated_at)), truncated };
+    const client = ticketApi(connection);
+    const [me, { tickets, truncated }] = await Promise.all([client.me(), client.tickets({ status: OPEN })]);
+    return { server: connection.url, me, tickets: tickets.sort((a, b) => b.updated_at.localeCompare(a.updated_at)), truncated };
   });
-  server.handle(countMine, async () => {
-    if (!(await readConnection())) return { count: null };
-    return { count: (await (await api()).tickets({ status: ["ready", "working", "review", "accepted"], assignee: "me" })).tickets.length };
+  server.handle(countTickets, async () => {
+    const connection = await readConnection();
+    if (!connection) return { counts: null };
+    const client = ticketApi(connection);
+    const [me, { tickets }] = await Promise.all([client.me(), client.tickets({ status: OPEN })]);
+    const counts: Record<string, number> = {};
+    for (const ticket of tickets) if (concerns(ticket, me)) counts[ticket.status] = (counts[ticket.status] ?? 0) + 1;
+    return { counts };
   });
   server.handle(getTicket, async ({ server: url, id }, { paseo }) => {
     const connection = await sameServer(url);

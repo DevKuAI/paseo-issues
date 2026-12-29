@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { type Me, OPEN, type Ticket, type TicketEvent } from "../shared/contracts";
 import { type TicketApi, ticketApi } from "./api";
+import { changed } from "./changes";
 import { type Connection, DATA_DIR, readConnection } from "./connection";
 
 const EVERY_MS = 60_000;
@@ -82,6 +83,7 @@ export function watch(server: Pick<PluginServerContext, "notifications">): { loo
     };
     const now = await look(api, `${connection.url}#${me.id}`, me, before, tell, current);
     if (!(await current())) return;
+    if (JSON.stringify(now.tickets) !== JSON.stringify(before?.tickets)) changed();
     await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
     await writeFile(FILE, JSON.stringify(now), { mode: 0o600 });
   };
