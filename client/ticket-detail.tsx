@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { type Me, type Status, type Ticket, type TicketEvent, commentTicket, getTicket, moveTicket } from "../shared/contracts";
-import { type Action, actionsFor } from "./actions";
+import { type Action, actionsFor, mayMove } from "./actions";
+import { AssignModal } from "./assign-modal";
 import { Button, NoteInput, type Styles, shortTime } from "./kit";
 import { answer, useWords } from "./messages";
 import { StartModal } from "./start-modal";
@@ -20,8 +21,10 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const queries = useQueryClient();
   const [acting, setActing] = useState<Action | null>(null);
   const [starting, setStarting] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const changed = () => {
     setActing(null);
+    setAssigning(false);
     void queries.invalidateQueries({ queryKey: QUERY_KEY });
   };
 
@@ -62,6 +65,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           </View>
         </View>
 
+        {ticket.branch ? <Text style={styles.muted}>{t("workBranch", { branch: ticket.branch })}</Text> : null}
         {trouble ? <Text style={styles.danger}>{problem(trouble)}</Text> : null}
         <View style={styles.row}>
           {startable ? <Button styles={styles} kind="primary" label={t("action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
@@ -74,6 +78,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
               onPress={() => setActing(action)}
             />
           ))}
+          {mayMove(ticket, me) ? <Button styles={styles} label={t("action.assign")} onPress={() => setAssigning(true)} /> : null}
         </View>
         {startable && !localPath ? (
           <View style={styles.row}>
@@ -106,6 +111,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         </View>
       </ScrollView>
       {acting ? <ActionModal styles={styles} server={server} ticket={ticket} action={acting} onClose={() => setActing(null)} onDone={changed} /> : null}
+      {assigning ? <AssignModal styles={styles} server={server} ticket={ticket} me={me} onClose={() => setAssigning(false)} onDone={changed} /> : null}
       {starting && localPath ? (
         <StartModal
           styles={styles}

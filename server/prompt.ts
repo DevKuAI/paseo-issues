@@ -27,7 +27,7 @@ export function describe(ticket: Ticket): string {
   ].join("\n\n");
 }
 
-export function firstMessage(ticket: Ticket, options: { prefix: string; instructions: string; worktree: boolean }): string {
+export function firstMessage(ticket: Ticket, options: { prefix: string; instructions: string; worktree: boolean; carriedOn?: string | null }): string {
   return [
     `${options.prefix}Work on this ticket.`,
     describe(ticket),
@@ -35,6 +35,7 @@ export function firstMessage(ticket: Ticket, options: { prefix: string; instruct
     [
       "How to work on it:",
       "- Follow the rules of this repository.",
+      ...(options.carriedOn ? [`- A colleague began this work and pushed it as ${options.carriedOn}; your branch starts from there. Read their handover note in the ticket and their commits first, and carry on instead of starting over. You have taken over: what the note leaves open, or leaves to a colleague, is now yours to finish.`] : []),
       "- Note progress worth keeping for the team with the ticket_comment tool. People outside the team do not see it.",
       ...(options.worktree ? ["- You are on a branch of your own. Commit your work there."] : []),
       "- Do not push, merge or deploy unless the person you work for asks.",

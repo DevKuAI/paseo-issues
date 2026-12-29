@@ -26,8 +26,10 @@ const MOVES: Record<Status, readonly Action[]> = {
   rejected: [REOPEN],
 };
 
-/** What the user may do with a ticket: anyone may comment, but someone else's is theirs to move. */
+/** Someone else's ticket is theirs to move and to pass on, or an admin's. */
+export const mayMove = (ticket: Pick<Ticket, "assignee">, me: Pick<Me, "id" | "role">): boolean => me.role === "admin" || !ticket.assignee || ticket.assignee.id === me.id;
+
+/** What the user may do with a ticket besides passing it on. Anyone may comment. */
 export function actionsFor(ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id" | "role">): readonly Action[] {
-  const mayMove = me.role === "admin" || !ticket.assignee || ticket.assignee.id === me.id;
-  return [...(mayMove ? (MOVES[ticket.status as Status] ?? []) : []), COMMENT];
+  return [...(mayMove(ticket, me) ? (MOVES[ticket.status as Status] ?? []) : []), COMMENT];
 }

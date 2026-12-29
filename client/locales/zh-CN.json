@@ -66,7 +66,8 @@
     "reopen": "重新打开",
     "needs_info": "要求补充",
     "reject": "拒绝",
-    "comment": "评论"
+    "comment": "评论",
+    "assign": "分配"
   },
   "note": {
     "label": "说明",
@@ -91,7 +92,9 @@
     "go": "开始",
     "starting": "启动中…",
     "noChoice": "请选择配置文件或模型。",
-    "nothing": "本机没有可用的提供方。请先在 Paseo 设置里配置，再重试。"
+    "nothing": "本机没有可用的提供方。请先在 Paseo 设置里配置，再重试。",
+    "continue": "接着已有工作做",
+    "continueHint": "从分支 {{branch}} 开始，不从项目默认分支开始。"
   },
   "settings": {
     "connection": "连接",
@@ -130,7 +133,11 @@
     "other_server": "这张工单不在当前连接的服务器上，请返回列表。",
     "no_model": "本机不能使用这个配置文件或模型，请换一个。",
     "no_base_branch": "这个仓库里没有项目设置的默认分支。请到工单系统核对，或改为在项目目录里开始。",
-    "base_diverged": "项目默认分支在本机和 origin 上各有新提交。请先合并，或改为在项目目录里开始。"
+    "base_diverged": "项目默认分支在本机和 origin 上各有新提交。请先合并，或改为在项目目录里开始。",
+    "no_work_branch": "origin 上找不到交接时的分支。请让同事推送，或不接着已有工作开始。",
+    "no_session": "本机没有这张工单的会话。",
+    "agent_busy": "会话还在运行，请等它结束。",
+    "work_changed": "本机的改动在此期间有变化，请重新确认后再转交。"
   },
   "agent": {
     "initializing": "启动中",
@@ -138,5 +145,24 @@
     "running": "运行中",
     "error": "出错",
     "closed": "已关闭"
+  },
+  "workBranch": "已有工作：分支 {{branch}}",
+  "assign": {
+    "title": "分配工单 #{{id}}",
+    "to": "处理人",
+    "me": "{{name}}（我）",
+    "nobody": "放回待领取",
+    "choose": "请选择处理人。",
+    "note": "交接说明",
+    "noteHint": "团队成员可见，提交方看不到。",
+    "write": "让 AI 写交接说明",
+    "writing": "AI 正在写…",
+    "writeFailed": "AI 没有写出说明，请打开会话查看。",
+    "push": "推送分支 {{branch}}",
+    "pushHint": "把提交推送到 origin，对方从这里继续。",
+    "pushed": "origin 上已是最新，对方可以从这里继续。",
+    "uncommitted_other": "有 {{count}} 个文件改动没有提交，对方拿不到。请先在会话里提交，或关闭推送。",
+    "send": "分配",
+    "sendPush": "推送并分配"
   }
 }

@@ -9,8 +9,9 @@ const keys = (value: object, path = ""): string[] =>
   Object.entries(value).flatMap(([key, inner]) => (typeof inner === "string" ? [`${path}${key}`] : keys(inner as object, `${path}${key}.`)));
 
 test("both languages have every text, with the same blanks", () => {
-  expect(keys(zhCN)).toEqual(keys(en));
-  const blanks = (text: object) => JSON.stringify(text).match(/\{\{\w+\}\}/g)?.sort();
+  // Chinese has one form for any number.
+  expect(keys(zhCN)).toEqual(keys(en).filter((key) => !key.endsWith("_one")));
+  const blanks = (text: object) => [...new Set(JSON.stringify(text).match(/\{\{\w+\}\}/g))].sort();
   expect(blanks(zhCN)).toEqual(blanks(en));
   for (const code of ERROR_CODES) expect(en.error).toHaveProperty(code);
   for (const status of STATUSES) expect(en.status).toHaveProperty(status);

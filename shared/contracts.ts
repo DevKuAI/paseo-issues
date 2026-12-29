@@ -5,7 +5,7 @@ export const STATUSES = ["triage", "ready", "working", "needs_info", "review", "
 export type Status = (typeof STATUSES)[number];
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "agent_busy", "work_changed"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
@@ -18,6 +18,7 @@ export const pathKey = (server: string, project: string): string => `${server}#$
 const which = z.object({ server: z.string(), id: z.number() });
 
 const person = z.object({ id: z.number(), name: z.string() });
+export type Person = z.infer<typeof person>;
 
 export const project = z.object({
   id: z.number(),
@@ -51,6 +52,8 @@ export const ticket = z.object({
   status: z.string(),
   assignee: person.nullable(),
   creator: person.nullable(),
+  /** Where the work so far was pushed, when the ticket was handed over with some. */
+  branch: z.string().nullable(),
   external_id: z.string().nullable(),
   external_url: z.string().nullable(),
   submitter: z.string().nullable(),
@@ -89,6 +92,41 @@ export const countMine = defineRpc({
   input: z.object({}),
   /** null while the plugin is not connected. */
   output: z.object({ count: z.number().nullable() }),
+});
+
+const work = z.object({
+  path: z.string(),
+  branch: z.string(),
+  /** Files changed since the last commit: they would not reach a colleague. */
+  uncommitted: z.number(),
+  pushed: z.boolean(),
+});
+export type Work = z.infer<typeof work>;
+
+const draft = z.object({ state: z.enum(["writing", "written", "failed"]), text: z.string() });
+export type Draft = z.infer<typeof draft>;
+
+export const prepareHandover = defineRpc({
+  name: "handover.prepare",
+  input: which,
+  output: z.object({
+    /** Who the ticket may go to. */
+    people: z.array(person),
+    /** The work on this host that could go with it. */
+    work: work.nullable(),
+    /** Whether a session is there to write the note, and what it wrote. */
+    canWrite: z.boolean(),
+    draft: draft.nullable(),
+  }),
+});
+
+export const writeHandover = defineRpc({ name: "handover.write", input: which, output: z.object({}) });
+
+export const assignTicket = defineRpc({
+  name: "tickets.assign",
+  /** `push` names the branch the user agreed to push to origin; null hands the ticket over without work. */
+  input: which.extend({ userId: z.number().nullable(), note: z.string(), push: z.string().nullable() }),
+  output: z.object({}),
 });
 
 const session = z.object({ agentId: z.string(), title: z.string().nullable(), status: z.string() });
@@ -130,6 +168,8 @@ export const startTicket = defineRpc({
     requestId: z.string().min(1).max(100),
     choiceId: z.string(),
     worktree: z.boolean(),
+    /** Start from the branch the ticket was handed over with, not from the project's. */
+    continueWork: z.boolean(),
     instructions: z.string(),
   }),
   output: z.object({ agentId: z.string() }),

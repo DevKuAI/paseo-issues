@@ -66,7 +66,8 @@
     "reopen": "Reopen",
     "needs_info": "Ask for info",
     "reject": "Reject",
-    "comment": "Comment"
+    "comment": "Comment",
+    "assign": "Assign"
   },
   "note": {
     "label": "Note",
@@ -91,7 +92,9 @@
     "go": "Start",
     "starting": "Starting…",
     "noChoice": "Choose a profile or a model.",
-    "nothing": "This host has no provider that is ready. Set one up in Paseo's settings, then try again."
+    "nothing": "This host has no provider that is ready. Set one up in Paseo's settings, then try again.",
+    "continue": "Carry on from the handover",
+    "continueHint": "Starts from branch {{branch}} instead of the project's."
   },
   "settings": {
     "connection": "Connection",
@@ -130,7 +133,11 @@
     "other_server": "This ticket is on another server than the connected one. Go back to the list.",
     "no_model": "This profile or model is not available on this host. Choose another.",
     "no_base_branch": "The project's default branch does not exist in this repository. Check it on the ticket server, or start in the project folder.",
-    "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder."
+    "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder.",
+    "no_work_branch": "The branch this ticket was handed over with is not on origin. Ask your colleague to push it, or start without it.",
+    "no_session": "There is no session for this ticket on this host.",
+    "agent_busy": "The session is still running. Wait until it is done.",
+    "work_changed": "The work on this host changed meanwhile. Look at it again before you hand it over."
   },
   "agent": {
     "initializing": "starting",
@@ -138,5 +145,25 @@
     "running": "running",
     "error": "error",
     "closed": "closed"
+  },
+  "workBranch": "Work so far: branch {{branch}}",
+  "assign": {
+    "title": "Assign #{{id}}",
+    "to": "To",
+    "me": "{{name}} (me)",
+    "nobody": "Nobody, back to the team",
+    "choose": "Choose someone.",
+    "note": "Note for them",
+    "noteHint": "Seen by the team, not by the reporter.",
+    "write": "Let the agent write the note",
+    "writing": "The agent is writing…",
+    "writeFailed": "The agent did not write a note. Look at its session.",
+    "push": "Push branch {{branch}}",
+    "pushHint": "Pushes the commits to origin, so that they can carry on from there.",
+    "pushed": "Already on origin. They can carry on from there.",
+    "uncommitted_one": "{{count}} changed file is not committed and would not reach them. Commit it in the session first, or switch the push off.",
+    "uncommitted_other": "{{count}} changed files are not committed and would not reach them. Commit them in the session first, or switch the push off.",
+    "send": "Assign",
+    "sendPush": "Push and assign"
   }
 }

@@ -9,6 +9,12 @@ A [Paseo](https://paseo.sh) plugin for a team's ticket server. See your tickets 
 - Paseo 0.22.4 or later.
 - A ticket server with the API below, and a personal token for it.
 
+## Install
+
+```sh
+paseo plugin install github:DevKuAI/paseo-issues
+```
+
 ## Develop
 
 ```sh
@@ -28,10 +34,11 @@ Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. F
 | Request | Answer |
 | --- | --- |
 | `GET /me` | `{id, name, role}`; `role` is `admin` or `member` |
-| `GET /projects` | `{data: [project]}` |
+| `GET /projects` | `{data: [project]}`, each with its `members` as `{id, name}` |
 | `GET /tickets?status=a,b&assignee=me&per_page=100&cursor=` | `{data: [ticket], next_cursor}` |
 | `GET /tickets/{id}` | a ticket with its `events` |
 | `POST /tickets/{id}/status` `{status, note, public}` | the ticket |
+| `POST /tickets/{id}/assignee` `{user_id, note, branch?}` | the ticket; `user_id` null gives it back, `branch` says where the work so far was pushed |
 | `POST /tickets/{id}/comments` `{body, public}` | the ticket |
 
 A refusal has a 4xx status and a `message`, which the plugin shows as it is; for 401 it says that the token is not accepted. The server must refuse `working` when someone else took the ticket first.

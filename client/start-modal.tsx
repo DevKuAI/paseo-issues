@@ -17,6 +17,7 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
   const choices = useQuery({ queryKey: ["paseo-issues", "choices"], queryFn: () => load({}), staleTime: 60_000, retry: false });
   const [picked, setPicked] = useState<string | null>(null);
   const [worktreePicked, setWorktree] = useState<boolean | null>(null);
+  const [continueWork, setContinue] = useState(true);
   const [instructions, setInstructions] = useState("");
   // The same for every try from this dialog: when only the answer got lost, trying again finds the session.
   const [requestId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -28,7 +29,7 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
   const start = useMutation({
     mutationFn: async () => {
       if (!choice) throw new Error(t("start.noChoice"));
-      return run({ server: props.server, id: ticket.id, requestId, choiceId: choice.id, worktree, instructions });
+      return run({ server: props.server, id: ticket.id, requestId, choiceId: choice.id, worktree, continueWork, instructions });
     },
     onSuccess: ({ agentId }) => {
       if (settings.status === "ready" && choice && choice.id !== settings.values.lastChoice) {
@@ -62,6 +63,7 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
         {select(t("start.profile"), choices.data?.profiles ?? [])}
         {select(t("start.model"), choices.data?.models ?? [])}
         <SettingsSwitch label={t("start.worktree")} hint={t("start.in", { path: props.localPath })} value={worktree} onValueChange={setWorktree} />
+        {worktree && ticket.branch ? <SettingsSwitch label={t("start.continue")} hint={t("start.continueHint", { branch: ticket.branch })} value={continueWork} onValueChange={setContinue} /> : null}
         <NoteInput styles={styles} label={t("start.instructions")} value={instructions} onChange={setInstructions} hint={t("start.instructionsHint")} />
         <View style={styles.row}>
           <Button styles={styles} kind="primary" label={start.isPending ? t("start.starting") : t("start.go")} disabled={start.isPending || !choice} onPress={() => start.mutate()} />

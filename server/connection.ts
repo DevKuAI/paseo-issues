@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { ErrorCode } from "../shared/contracts";
 
-const DATA_DIR = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "paseo-issues");
+export const DATA_DIR = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "plugin-data", "paseo-issues");
 const FILE = join(DATA_DIR, "connection.json");
 
 const connection = z.object({ url: z.string(), token: z.string() });

@@ -15,12 +15,12 @@ export function ticketOf(labels: Readonly<Record<string, string>> | undefined, u
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<Session[]> {
+export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string })[]> {
   const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: labelOf(url, id) } } });
   return entries
     .map(({ agent }) => agent)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status }));
+    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd }));
 }
 
 type Snapshot = Awaited<ReturnType<Paseo["providers"]["waitForReady"]>>["entries"];

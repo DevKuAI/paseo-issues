@@ -4,7 +4,7 @@ import { stat } from "node:fs/promises";
 import { type Me, type Preferences, TICKET_LABEL, type Ticket, type startTicket } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
-import { type Base, findBase, freeBranch, headOf } from "./git";
+import { type Base, findBase, findHandover, freeBranch, headOf } from "./git";
 import { localPath } from "./projects";
 import { firstMessage } from "./prompt";
 import { type Paseo, labelOf, launchConfig } from "./sessions";
@@ -52,14 +52,15 @@ async function run(input: Input, key: string, connection: Connection, paseo: Pas
 
   const cwd = localPath(connection.url, found.project, preferences.projectPaths, projects);
   if (!cwd || !(await stat(cwd).then((item) => item.isDirectory(), () => false))) return fail("no_local_project");
-  const base = input.worktree ? await findBase(cwd, found.project.default_branch) : null;
+  const carriedOn = input.worktree && input.continueWork ? found.branch : null;
+  const base = !input.worktree ? null : carriedOn ? await findHandover(cwd, carriedOn) : await findBase(cwd, found.project.default_branch);
 
   const ticket = resumed ? found : await api.move(input.id, "working");
   // It may have been given to someone else since it was read.
   if (ticket.status !== "working" || !mine(ticket, me)) fail("not_startable");
   const options = {
     title: `#${ticket.id} ${ticket.title}`,
-    prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree }),
+    prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree, carriedOn }),
     config,
     labels: { [TICKET_LABEL]: key },
     // A create that the client sends again after a reconnect does not make a second agent.

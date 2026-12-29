@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Me, type Project, type Status, type Ticket, me, project, ticket } from "../shared/contracts";
+import { type Me, type Person, type Project, type Status, type Ticket, me, project, ticket } from "../shared/contracts";
 import { type Connection, fail } from "./connection";
 
 const TIMEOUT_MS = 15_000;
@@ -50,9 +50,16 @@ export function ticketApi({ url, token }: Connection) {
   return {
     me: (): Promise<Me> => call(me, "/me"),
     projects: async (): Promise<Project[]> => (await call(z.object({ data: z.array(project) }), "/projects")).data,
+    members: async (projectId: number): Promise<Person[]> => {
+      const { data } = await call(z.object({ data: z.array(z.object({ id: z.number(), members: z.array(z.object({ id: z.number(), name: z.string() })).default([]) })) }), "/projects");
+      return data.find(({ id }) => id === projectId)?.members ?? [];
+    },
     ticket: (id: number): Promise<Ticket> => call(ticket, `/tickets/${id}`),
     move: (id: number, status: Status, note = "", isPublic = false): Promise<Ticket> =>
       call(ticket, `/tickets/${id}/status`, { status, note, public: isPublic }),
+    /** `userId` null gives the ticket back; a branch says where the work so far is. */
+    assign: (id: number, userId: number | null, note: string, branch: string | null): Promise<Ticket> =>
+      call(ticket, `/tickets/${id}/assignee`, { user_id: userId, note, ...(branch ? { branch } : {}) }),
     comment: (id: number, body: string, isPublic = false): Promise<Ticket> => call(ticket, `/tickets/${id}/comments`, { body, public: isPublic }),
     /** The tickets that match, up to a few hundred: the server hands them out in pages. */
     async tickets(filter: { status: readonly Status[]; assignee?: "me" }): Promise<{ tickets: Ticket[]; truncated: boolean }> {

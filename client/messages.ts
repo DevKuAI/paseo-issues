@@ -33,7 +33,7 @@ export async function answer<Value>(read: () => Promise<Value>): Promise<{ value
 export function useWords() {
   const { t } = useTranslation(messages);
   const word = (group: "status" | "type" | "priority" | "agent", value: string): string =>
-    value in en[group] ? t(`${group}.${value}` as Parameters<typeof t>[0]) : value;
+    value in en[group] ? (t as (key: string) => string)(`${group}.${value}`) : value;
   const problem = (error: unknown): string => {
     const code = codeOf(error);
     return code ? t(`error.${code}`) : messageOf(error);

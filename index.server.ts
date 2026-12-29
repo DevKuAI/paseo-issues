@@ -1,14 +1,17 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { ticketApi } from "./server/api";
 import { fail, normalizeUrl, readConnection, requireConnection, writeConnection } from "./server/connection";
+import { askForNote, assign, prepare } from "./server/handover";
 import { localPath, matchedPath } from "./server/projects";
 import { choices, sessionsOf, ticketOf } from "./server/sessions";
 import { start } from "./server/start";
 import { ticketTools } from "./server/tools";
+import { watch } from "./server/watch";
 import {
   type Preferences,
   type Scope,
   type Status,
+  assignTicket,
   commentTicket,
   countMine,
   getConnection,
@@ -18,8 +21,10 @@ import {
   listTickets,
   moveTicket,
   preferences,
+  prepareHandover,
   saveConnection,
   startTicket,
+  writeHandover,
 } from "./shared/contracts";
 
 const OPEN: readonly Status[] = ["triage", "ready", "working", "needs_info", "review"];
@@ -35,6 +40,7 @@ export default function contribute(server: PluginServerContext) {
     const state = await settings.read();
     return state.status === "ready" ? state.values : preferences.schema.parse({});
   };
+  const watcher = watch(server);
   const api = async () => ticketApi(await requireConnection());
   /** The connection, if it is still the one the app took the ticket from: #12 is another ticket elsewhere. */
   const sameServer = async (url: string) => {
@@ -59,6 +65,8 @@ export default function contribute(server: PluginServerContext) {
     const me = await ticketApi({ url, token }).me();
     if (me.role === "service") fail("service_token");
     await writeConnection({ url, token });
+    // What waits now is known from here on; what comes after is news.
+    watcher.look();
     return { me };
   });
 
@@ -92,6 +100,16 @@ export default function contribute(server: PluginServerContext) {
     return {};
   });
 
+  server.handle(prepareHandover, async ({ server: url, id }, { paseo }) => prepare(paseo, await sameServer(url), id));
+  server.handle(writeHandover, async ({ server: url, id }, { paseo }) => {
+    await askForNote(paseo, await sameServer(url), id);
+    return {};
+  });
+  server.handle(assignTicket, async (input, { paseo }) => {
+    await assign(input, paseo, await sameServer(input.server));
+    return {};
+  });
+
   server.handle(listProjects, async (_input, { paseo }) => {
     const [remote, { projects }] = await Promise.all([(await api()).projects(), paseo.projects.list()]);
     return {
@@ -108,5 +126,5 @@ export default function contribute(server: PluginServerContext) {
     return { ...request, tools: [...request.tools, ...ticketTools(request.labels)] };
   });
 
-  return () => {};
+  return watcher.stop;
 }

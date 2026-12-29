@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, test } from "vitest";
-import { findBase, freeBranch, whereabouts } from "../server/git";
+import { findBase, findHandover, freeBranch, isTicketBranch, whereabouts } from "../server/git";
 
 let origin: string;
 let cwd: string;
@@ -25,6 +25,10 @@ test("a branch name that is taken gets a number", async () => {
   expect(await freeBranch(cwd, 12)).toBe("ticket/12");
   git(cwd, "branch", "ticket/12");
   expect(await freeBranch(cwd, 12)).toBe("ticket/12-2");
+  // A colleague's branch that is known here is taken too.
+  git(cwd, "update-ref", "refs/remotes/origin/ticket/12-2", "HEAD");
+  expect(await freeBranch(cwd, 12)).toBe("ticket/12-3");
+  expect(["ticket/12", "ticket/12-3", "ticket/123", "ticket/12-x", "feature/12", "main"].filter((name) => isTicketBranch(name, 12))).toEqual(["ticket/12", "ticket/12-3"]);
 });
 
 test("the newest state of the branch is the base", async () => {
@@ -47,6 +51,21 @@ test("a branch that is missing is not replaced by another", async () => {
   // Deleted there, it is gone, though this clone still remembers it.
   git(origin, "branch", "-D", "develop");
   await expect(baseRef(cwd, "develop")).rejects.toThrow("no_base_branch");
+});
+
+test("handed over work is what was pushed, not a branch of that name here", async () => {
+  git(cwd, "branch", "ticket/12");
+  await expect(findHandover(cwd, "ticket/12")).rejects.toThrow("no_work_branch");
+  git(origin, "checkout", "-q", "-b", "ticket/12");
+  commit(origin, "work");
+  expect(await findHandover(cwd, "ticket/12")).toEqual({ ref: "refs/remotes/origin/ticket/12", commit: git(origin, "rev-parse", "ticket/12") });
+  const address = git(cwd, "remote", "get-url", "origin");
+  git(cwd, "remote", "set-url", "origin", "/nowhere");
+  expect((await findHandover(cwd, "ticket/12")).commit).toBe(git(origin, "rev-parse", "ticket/12"));
+  git(cwd, "remote", "set-url", "origin", address);
+  git(origin, "checkout", "-q", "main");
+  git(origin, "branch", "-D", "ticket/12");
+  await expect(findHandover(cwd, "ticket/12")).rejects.toThrow("no_work_branch");
 });
 
 test("without a reachable origin the last known state counts", async () => {

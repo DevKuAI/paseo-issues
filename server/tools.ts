@@ -22,6 +22,16 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
     if (id === null) throw new Error("This session's ticket is on a ticket server that is no longer connected.");
     return { api: ticketApi(connection), id };
   };
+  // To write, the ticket must still be the user's and in work: after a handover it is the colleague's,
+  // and the server would let an admin's old session through.
+  const inWork = async () => {
+    const { api, id } = await own();
+    const [ticket, me] = await Promise.all([api.ticket(id), api.me()]);
+    if (ticket.assignee?.id !== me.id || ticket.status !== "working") {
+      throw new Error(`Ticket #${id} is no longer being worked on by this user (status ${ticket.status}). Stop working on it and tell the user.`);
+    }
+    return { api, id };
+  };
   return [
     defineAgentTool({
       name: "ticket_read",
@@ -37,7 +47,7 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
       description: "Add an internal note to the ticket this session works on, such as a finding or a decision the team should know. The people who reported it do not see it.",
       input: z.object({ body: z.string().min(1).max(20_000).describe("The note, in Markdown") }),
       async execute({ body }, { agent }) {
-        const { api, id } = await own();
+        const { api, id } = await inWork();
         await api.comment(id, signed(body, agent.provider));
         return { text: "Added." };
       },
@@ -50,7 +60,7 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
         verification: z.string().min(1).max(20_000).describe("How it was checked and with what result. Say what was not checked."),
       }),
       async execute({ summary, verification }, { agent }) {
-        const { api, id } = await own();
+        const { api, id } = await inWork();
         await api.move(id, "review", signed(`${summary}\n\n${verification}`, agent.provider, await whereabouts(agent.cwd)));
         return { text: `Ticket #${id} now waits for a person to review it.` };
       },

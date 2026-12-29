@@ -63,7 +63,7 @@ function daemon() {
   return { paseo: paseo as unknown as Paseo, created, worktrees, state };
 }
 
-const input = (change: object = {}) => ({ server: connection.url, id: stored.id, requestId: `r${++next}`, choiceId: "profile:full", worktree: true, instructions: "", ...change });
+const input = (change: object = {}) => ({ server: connection.url, id: stored.id, requestId: `r${++next}`, choiceId: "profile:full", worktree: true, continueWork: true, instructions: "", ...change });
 const settings = preferences.schema.parse({});
 
 beforeEach(() => {
@@ -130,6 +130,22 @@ test("a worktree left from another state of the project is not used again", asyn
   state.failing = false;
   await start(input(), connection, paseo, settings);
   expect(worktrees).toHaveLength(2);
+});
+
+test("work that was handed over is carried on, unless the user starts anew", async () => {
+  const { paseo, created, worktrees } = daemon();
+  const run = (...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null", ...args], { stdio: "pipe" });
+  stored = { ...stored, branch: "ticket/7" };
+  await expect(start(input(), connection, paseo, settings)).rejects.toThrow("no_work_branch");
+  expect(moves).toBe(0);
+
+  run("update-ref", "refs/remotes/origin/ticket/7", "HEAD");
+  await start(input(), connection, paseo, settings);
+  await start(input({ continueWork: false }), connection, paseo, settings);
+  expect(worktrees.map(({ baseBranch }) => baseBranch)).toEqual(["refs/remotes/origin/ticket/7", "refs/heads/main"]);
+  expect(worktrees[0]?.branchName).toBe(`ticket/${stored.id}`);
+  expect((created as { prompt?: string }[]).map(({ prompt }) => prompt?.includes("pushed it as ticket/7"))).toEqual([true, false]);
+  expect((created as { prompt?: string }[])[0]?.prompt).toContain("You have taken over");
 });
 
 test("a ticket that went to a colleague meanwhile is not worked on", async () => {
