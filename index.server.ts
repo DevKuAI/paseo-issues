@@ -1,0 +1,112 @@
+import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { ticketApi } from "./server/api";
+import { fail, normalizeUrl, readConnection, requireConnection, writeConnection } from "./server/connection";
+import { localPath, matchedPath } from "./server/projects";
+import { choices, sessionsOf, ticketOf } from "./server/sessions";
+import { start } from "./server/start";
+import { ticketTools } from "./server/tools";
+import {
+  type Preferences,
+  type Scope,
+  type Status,
+  commentTicket,
+  countMine,
+  getConnection,
+  getTicket,
+  listChoices,
+  listProjects,
+  listTickets,
+  moveTicket,
+  preferences,
+  saveConnection,
+  startTicket,
+} from "./shared/contracts";
+
+const OPEN: readonly Status[] = ["triage", "ready", "working", "needs_info", "review"];
+const SCOPES: Record<Scope, { status: readonly Status[]; assignee?: "me" }> = {
+  mine: { status: OPEN, assignee: "me" },
+  triage: { status: ["triage"] },
+  open: { status: OPEN },
+};
+
+export default function contribute(server: PluginServerContext) {
+  const settings = server.registerSettings(preferences);
+  const current = async (): Promise<Preferences> => {
+    const state = await settings.read();
+    return state.status === "ready" ? state.values : preferences.schema.parse({});
+  };
+  const api = async () => ticketApi(await requireConnection());
+  /** The connection, if it is still the one the app took the ticket from: #12 is another ticket elsewhere. */
+  const sameServer = async (url: string) => {
+    const connection = await requireConnection();
+    return connection.url === url ? connection : fail("other_server");
+  };
+
+  server.handle(getConnection, async () => {
+    const connection = await readConnection();
+    if (!connection) return { url: "", hasToken: false, me: null, error: null };
+    try {
+      return { url: connection.url, hasToken: true, me: await ticketApi(connection).me(), error: null };
+    } catch (error) {
+      return { url: connection.url, hasToken: true, me: null, error: (error as Error).message };
+    }
+  });
+  server.handle(saveConnection, async (input) => {
+    const url = normalizeUrl(input.url);
+    const saved = await readConnection();
+    // The saved token belongs to the saved server: it is never sent to another.
+    const token = input.token?.trim() || (saved?.url === url ? saved.token : fail("token_needed"));
+    const me = await ticketApi({ url, token }).me();
+    if (me.role === "service") fail("service_token");
+    await writeConnection({ url, token });
+    return { me };
+  });
+
+  server.handle(listTickets, async ({ scope }) => {
+    const connection = await requireConnection();
+    const { tickets, truncated } = await ticketApi(connection).tickets(SCOPES[scope]);
+    return { server: connection.url, tickets: tickets.sort((a, b) => b.updated_at.localeCompare(a.updated_at)), truncated };
+  });
+  server.handle(countMine, async () => {
+    if (!(await readConnection())) return { count: null };
+    return { count: (await (await api()).tickets({ status: ["ready", "working", "review"], assignee: "me" })).tickets.length };
+  });
+  server.handle(getTicket, async ({ server: url, id }, { paseo }) => {
+    const connection = await sameServer(url);
+    const client = ticketApi(connection);
+    const [ticket, me, { projects }, sessions, { projectPaths }] = await Promise.all([
+      client.ticket(id),
+      client.me(),
+      paseo.projects.list(),
+      sessionsOf(paseo, connection.url, id),
+      current(),
+    ]);
+    return { ticket, me, localPath: localPath(url, ticket.project, projectPaths, projects), sessions };
+  });
+  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic }) => {
+    await ticketApi(await sameServer(url)).move(id, status, note, isPublic);
+    return {};
+  });
+  server.handle(commentTicket, async ({ server: url, id, body, public: isPublic }) => {
+    await ticketApi(await sameServer(url)).comment(id, body, isPublic);
+    return {};
+  });
+
+  server.handle(listProjects, async (_input, { paseo }) => {
+    const [remote, { projects }] = await Promise.all([(await api()).projects(), paseo.projects.list()]);
+    return {
+      projects: remote.map((project) => ({ ...project, matchedPath: matchedPath(project.repo_url, projects) })),
+      local: projects.map((project) => ({ name: project.projectCustomName ?? project.projectDisplayName, path: project.projectRootPath })),
+    };
+  });
+  server.handle(listChoices, (_input, { paseo }) => choices(paseo));
+  server.handle(startTicket, async (input, { paseo }) => start(input, await sameServer(input.server), paseo, await current()));
+
+  server.addHook("agent.open.before", async ({ request }) => {
+    const connection = await readConnection();
+    if (!connection || ticketOf(request.labels, connection.url) === null) return;
+    return { ...request, tools: [...request.tools, ...ticketTools(request.labels)] };
+  });
+
+  return () => {};
+}

@@ -1,0 +1,37 @@
+# Issues for Paseo
+
+A [Paseo](https://paseo.sh) plugin for a team's ticket server. See your tickets in Paseo, start an agent on one, and get the result back for review.
+
+中文说明见 [OVERVIEW.zh-CN.md](OVERVIEW.zh-CN.md)。
+
+## What it needs
+
+- Paseo 0.22.4 or later.
+- A ticket server with the API below, and a personal token for it.
+
+## Develop
+
+```sh
+npm install
+npm run typecheck
+npm test
+paseo plugin install "$PWD"          # runs from this folder
+paseo plugin reload paseo-issues     # after a change
+```
+
+`shared/` holds the contracts between the app and the daemon, `server/` runs on the daemon, `client/` in the app. Texts are in `client/locales/`; both languages need every key.
+
+## API of the ticket server
+
+Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. Fields are defined in `shared/contracts.ts`.
+
+| Request | Answer |
+| --- | --- |
+| `GET /me` | `{id, name, role}`; `role` is `admin` or `member` |
+| `GET /projects` | `{data: [project]}` |
+| `GET /tickets?status=a,b&assignee=me&per_page=100&cursor=` | `{data: [ticket], next_cursor}` |
+| `GET /tickets/{id}` | a ticket with its `events` |
+| `POST /tickets/{id}/status` `{status, note, public}` | the ticket |
+| `POST /tickets/{id}/comments` `{body, public}` | the ticket |
+
+A refusal has a 4xx status and a `message`, which the plugin shows as it is; for 401 it says that the token is not accepted. The server must refuse `working` when someone else took the ticket first.

@@ -1,0 +1,93 @@
+import type { RpcInput } from "@getpaseo/plugin";
+import { randomUUID } from "node:crypto";
+import { stat } from "node:fs/promises";
+import { type Me, type Preferences, TICKET_LABEL, type Ticket, type startTicket } from "../shared/contracts";
+import { ticketApi } from "./api";
+import { type Connection, fail } from "./connection";
+import { type Base, findBase, freeBranch, headOf } from "./git";
+import { localPath } from "./projects";
+import { firstMessage } from "./prompt";
+import { type Paseo, labelOf, launchConfig } from "./sessions";
+
+type Started = { agentId: string };
+type Input = RpcInput<typeof startTicket>;
+
+/** Tickets being started right now: the desktop and the phone reach the same daemon. */
+const starting = new Set<string>();
+/** Starts by the id the app gave them, so that one sent again after a lost answer makes no second session. */
+const done = new Map<string, Started>();
+const REMEMBERED = 100;
+/** Worktrees whose agent then failed to start, for a next try that would make the very same one. */
+const unused = new Map<string, string>();
+
+const mine = (ticket: Ticket, me: Me) => ticket.assignee?.id === me.id;
+
+/**
+ * Takes the ticket on the server, then starts an agent for it in the project's folder on this host.
+ * All that can be checked is checked before; taking comes before starting, so that of two people only
+ * one starts. When the agent still fails to start, the ticket stays with the user, who can try again.
+ */
+export async function start(input: Input, connection: Connection, paseo: Paseo, preferences: Preferences): Promise<Started> {
+  const earlier = done.get(input.requestId);
+  if (earlier) return earlier;
+  const key = labelOf(connection.url, input.id);
+  if (starting.has(key)) fail("already_starting");
+  starting.add(key);
+  try {
+    const started = await run(input, key, connection, paseo, preferences);
+    done.set(input.requestId, started);
+    if (done.size > REMEMBERED) done.delete(done.keys().next().value ?? "");
+    return started;
+  } finally {
+    starting.delete(key);
+  }
+}
+
+async function run(input: Input, key: string, connection: Connection, paseo: Paseo, preferences: Preferences): Promise<Started> {
+  const api = ticketApi(connection);
+  const [found, me, { projects }, config] = await Promise.all([api.ticket(input.id), api.me(), paseo.projects.list(), launchConfig(paseo, input.choiceId)]);
+  const resumed = found.status === "working" && mine(found, me);
+  // Someone else's ticket is theirs to start, for an admin too: the server would leave it with them.
+  if (!resumed && !(found.status === "ready" && (!found.assignee || mine(found, me)))) fail("not_startable");
+
+  const cwd = localPath(connection.url, found.project, preferences.projectPaths, projects);
+  if (!cwd || !(await stat(cwd).then((item) => item.isDirectory(), () => false))) return fail("no_local_project");
+  const base = input.worktree ? await findBase(cwd, found.project.default_branch) : null;
+
+  const ticket = resumed ? found : await api.move(input.id, "working");
+  // It may have been given to someone else since it was read.
+  if (ticket.status !== "working" || !mine(ticket, me)) fail("not_startable");
+  const options = {
+    title: `#${ticket.id} ${ticket.title}`,
+    prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree }),
+    config,
+    labels: { [TICKET_LABEL]: key },
+    // A create that the client sends again after a reconnect does not make a second agent.
+    idempotencyKey: `paseo-issues-${randomUUID()}`,
+  };
+  if (!base) return { agentId: (await paseo.agents.create({ ...options, cwd })).id };
+
+  const place = `${key} ${cwd} ${base.commit}`;
+  const workspace = (await leftOver(paseo, place, base)) ?? (await newWorktree(paseo, cwd, base, ticket, options.title));
+  unused.set(place, workspace.id);
+  const agent = await workspace.agents.create(options);
+  unused.delete(place);
+  return { agentId: agent.id };
+}
+
+async function leftOver(paseo: Paseo, place: string, base: Base) {
+  const id = unused.get(place);
+  if (!id) return null;
+  const workspace = paseo.workspaces.ref(id);
+  const there = await workspace.refresh().catch(() => null);
+  // Used by someone in the meantime, it is not the fresh start it was.
+  return there && workspace.directory && (await headOf(workspace.directory)) === base.commit ? workspace : null;
+}
+
+async function newWorktree(paseo: Paseo, cwd: string, base: Base, ticket: Ticket, title: string) {
+  const branchName = await freeBranch(cwd, ticket.id);
+  return paseo.workspaces.create({
+    title,
+    source: { kind: "worktree", cwd, action: "branch-off", branchName, baseBranch: base.ref, worktreeSlug: branchName.replace("/", "-") },
+  });
+}

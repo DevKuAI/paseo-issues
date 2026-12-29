@@ -1,0 +1,59 @@
+import { type AgentToolDefinition, defineAgentTool } from "@getpaseo/plugin/server";
+import { z } from "zod";
+import { ticketApi } from "./api";
+import { requireConnection } from "./connection";
+import { whereabouts } from "./git";
+import { describe } from "./prompt";
+import { ticketOf } from "./sessions";
+
+/** The server sees the user's token; the line tells readers that an agent wrote it, and where its work is. */
+export const signed = (text: string, provider: string, where?: string | null): string => `${text}\n\n\`${["agent", provider, where].filter(Boolean).join(" · ")}\``;
+
+/**
+ * The tools of an agent that works on a ticket. They reach that ticket alone, and cannot accept,
+ * reject, assign or write to people outside: the server cannot tell an agent from the person whose
+ * token it uses, so what is not offered here is what keeps those to people.
+ */
+export function ticketTools(labels: Readonly<Record<string, string>>): AgentToolDefinition[] {
+  // Asked again at every call: the user may have connected to another server since.
+  const own = async () => {
+    const connection = await requireConnection();
+    const id = ticketOf(labels, connection.url);
+    if (id === null) throw new Error("This session's ticket is on a ticket server that is no longer connected.");
+    return { api: ticketApi(connection), id };
+  };
+  return [
+    defineAgentTool({
+      name: "ticket_read",
+      description: "Read the ticket this session works on, with its current status and history.",
+      input: z.object({}),
+      async execute() {
+        const { api, id } = await own();
+        return { text: describe(await api.ticket(id)) };
+      },
+    }),
+    defineAgentTool({
+      name: "ticket_comment",
+      description: "Add an internal note to the ticket this session works on, such as a finding or a decision the team should know. The people who reported it do not see it.",
+      input: z.object({ body: z.string().min(1).max(20_000).describe("The note, in Markdown") }),
+      async execute({ body }, { agent }) {
+        const { api, id } = await own();
+        await api.comment(id, signed(body, agent.provider));
+        return { text: "Added." };
+      },
+    }),
+    defineAgentTool({
+      name: "ticket_submit",
+      description: "Hand the finished work on this session's ticket to a person for review. Call it once the work is done and checked. The branch and commit are added for you.",
+      input: z.object({
+        summary: z.string().min(1).max(20_000).describe("What was done and why, in Markdown"),
+        verification: z.string().min(1).max(20_000).describe("How it was checked and with what result. Say what was not checked."),
+      }),
+      async execute({ summary, verification }, { agent }) {
+        const { api, id } = await own();
+        await api.move(id, "review", signed(`${summary}\n\n${verification}`, agent.provider, await whereabouts(agent.cwd)));
+        return { text: `Ticket #${id} now waits for a person to review it.` };
+      },
+    }),
+  ];
+}

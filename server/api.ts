@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { type Me, type Project, type Status, type Ticket, me, project, ticket } from "../shared/contracts";
+import { type Connection, fail } from "./connection";
+
+const TIMEOUT_MS = 15_000;
+const MAX_PAGES = 5;
+
+const parse = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+/** What the ticket server's API offers a person. Its refusals come through in the server's words. */
+export function ticketApi({ url, token }: Connection) {
+  async function call<Schema extends z.ZodType>(schema: Schema, path: string, body?: unknown): Promise<z.output<Schema>> {
+    const address = `${url}/api/v1${path}`;
+    let response: Response;
+    let data: unknown;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+    try {
+      response = await fetch(address, {
+        method: body === undefined ? "GET" : "POST",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        redirect: "error",
+        signal: abort.signal,
+      });
+      const text = await response.text();
+      data = parse(text);
+    } catch {
+      return fail("unreachable");
+    } finally {
+      clearTimeout(timer);
+    }
+    if (response.status === 401) fail("bad_token");
+    if (!response.ok) {
+      const message = z.object({ message: z.string().min(1) }).safeParse(data);
+      throw new Error(message.success ? message.data.message : `HTTP ${response.status}`);
+    }
+    const parsed = schema.safeParse(data);
+    return parsed.success ? parsed.data : fail("not_a_ticket_server");
+  }
+
+  const page = z.object({ data: z.array(ticket), next_cursor: z.string().nullable() });
+
+  return {
+    me: (): Promise<Me> => call(me, "/me"),
+    projects: async (): Promise<Project[]> => (await call(z.object({ data: z.array(project) }), "/projects")).data,
+    ticket: (id: number): Promise<Ticket> => call(ticket, `/tickets/${id}`),
+    move: (id: number, status: Status, note = "", isPublic = false): Promise<Ticket> =>
+      call(ticket, `/tickets/${id}/status`, { status, note, public: isPublic }),
+    comment: (id: number, body: string, isPublic = false): Promise<Ticket> => call(ticket, `/tickets/${id}/comments`, { body, public: isPublic }),
+    /** The tickets that match, up to a few hundred: the server hands them out in pages. */
+    async tickets(filter: { status: readonly Status[]; assignee?: "me" }): Promise<{ tickets: Ticket[]; truncated: boolean }> {
+      const query = new URLSearchParams({ status: filter.status.join(","), per_page: "100" });
+      if (filter.assignee) query.set("assignee", filter.assignee);
+      const tickets: Ticket[] = [];
+      for (let n = 0; n < MAX_PAGES; n++) {
+        const { data, next_cursor } = await call(page, `/tickets?${query}`);
+        tickets.push(...data);
+        if (!next_cursor) return { tickets, truncated: false };
+        query.set("cursor", next_cursor);
+      }
+      return { tickets, truncated: true };
+    },
+  };
+}
+export type TicketApi = ReturnType<typeof ticketApi>;

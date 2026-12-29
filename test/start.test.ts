@@ -1,0 +1,171 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Paseo } from "../server/sessions";
+import { choices, launchConfig } from "../server/sessions";
+import { start } from "../server/start";
+import { TICKET_LABEL, type Ticket, preferences } from "../shared/contracts";
+import { ticket } from "./fixtures";
+
+const connection = { url: "https://issues.example.com", token: "t" };
+const me = { id: 7, name: "Ann", role: "member" };
+let stored: Ticket;
+let moves: number;
+let taker: { id: number; name: string };
+let cwd: string;
+let next = 0;
+
+/** A daemon with one profile per case, and agents that can be made to fail. */
+function daemon() {
+  const created: { config: unknown; labels: unknown }[] = [];
+  const worktrees: { baseBranch?: string; branchName?: string }[] = [];
+  const state = { failing: false };
+  const create = async (options: { config: unknown; labels: unknown }) => {
+    if (state.failing) throw new Error("provider down");
+    created.push(options);
+    return { id: `agent-${created.length}` };
+  };
+  const workspace = { id: "wks", directory: cwd, agents: { create }, refresh: async () => ({}) };
+  const paseo = {
+    projects: { list: async () => ({ projects: [{ projectKey: "remote:github.com/acme/shop", projectRootPath: cwd }] }) },
+    config: {
+      get: async () => ({
+        config: {
+          agentProfiles: [
+            { id: "full", name: "Full", provider: "claude", model: "opus", modeId: "auto", systemPrompt: "be brief", options: { fast: true }, featureValues: { fast: false, old: 1 } },
+            { id: "empty", provider: "none" },
+            { id: "bare", provider: "claude" },
+            { id: "gone", provider: "other", model: "x" },
+          ],
+        },
+      }),
+    },
+    providers: {
+      waitForReady: async () => ({
+        entries: [
+          { provider: "claude", enabled: true, status: "ready", label: "Claude", defaultModeId: "auto", models: [{ id: "haiku", label: "Haiku" }, { id: "opus", label: "Opus", isDefault: true }] },
+          { provider: "none", enabled: true, status: "ready", models: [] },
+          { provider: "other", enabled: true, status: "unavailable", models: [] },
+        ],
+      }),
+    },
+    agents: { create },
+    workspaces: {
+      ref: () => workspace,
+      create: async ({ source }: { source: { baseBranch?: string; branchName?: string } }) => {
+        worktrees.push(source);
+        return workspace;
+      },
+    },
+  };
+  return { paseo: paseo as unknown as Paseo, created, worktrees, state };
+}
+
+const input = (change: object = {}) => ({ server: connection.url, id: stored.id, requestId: `r${++next}`, choiceId: "profile:full", worktree: true, instructions: "", ...change });
+const settings = preferences.schema.parse({});
+
+beforeEach(() => {
+  // A number of its own for each test: what start remembers is for the life of the process.
+  stored = ticket({ id: 100 + ++next });
+  moves = 0;
+  taker = me;
+  cwd = mkdtempSync(join(tmpdir(), "paseo-issues-start-"));
+  execFileSync("git", ["init", "-q", "-b", "main", cwd]);
+  execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "one"]);
+  vi.stubGlobal("fetch", async (address: string, init: { method: string }) => {
+    if (address.endsWith("/me")) return Response.json(me);
+    if (init.method === "POST") {
+      moves++;
+      stored = { ...stored, status: "working", assignee: taker };
+    }
+    return Response.json(stored);
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+test("a start takes the ticket and brings the whole profile", async () => {
+  const { paseo, created, worktrees } = daemon();
+  await start(input(), connection, paseo, settings);
+  expect(moves).toBe(1);
+  expect(worktrees).toMatchObject([{ baseBranch: "refs/heads/main", branchName: `ticket/${stored.id}` }]);
+  expect(created).toMatchObject([{ config: { provider: "claude/opus", modeId: "auto", systemPrompt: "be brief", options: { fast: true, old: 1 } }, labels: { [TICKET_LABEL]: `${connection.url}#${stored.id}` } }]);
+});
+
+test("asking again with the same request finds the session, a new request makes another", async () => {
+  const { paseo, created } = daemon();
+  const request = input();
+  const first = await start(request, connection, paseo, settings);
+  expect(await start(request, connection, paseo, settings)).toEqual(first);
+  expect(created).toHaveLength(1);
+  await start(input(), connection, paseo, settings);
+  expect(created).toHaveLength(2);
+});
+
+test("two starts at once make one session", async () => {
+  const { paseo, created } = daemon();
+  const results = await Promise.allSettled([start(input(), connection, paseo, settings), start(input(), connection, paseo, settings)]);
+  expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+  expect(created).toHaveLength(1);
+});
+
+test("after an agent failed to start, the next try uses the same worktree", async () => {
+  const { paseo, created, worktrees, state } = daemon();
+  state.failing = true;
+  const request = input();
+  await expect(start(request, connection, paseo, settings)).rejects.toThrow("provider down");
+  state.failing = false;
+  await start(request, connection, paseo, settings);
+  expect(created).toHaveLength(1);
+  expect(worktrees).toHaveLength(1);
+  expect(moves).toBe(1);
+});
+
+test("a worktree left from another state of the project is not used again", async () => {
+  const { paseo, worktrees, state } = daemon();
+  state.failing = true;
+  await expect(start(input(), connection, paseo, settings)).rejects.toThrow("provider down");
+  execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "two"]);
+  state.failing = false;
+  await start(input(), connection, paseo, settings);
+  expect(worktrees).toHaveLength(2);
+});
+
+test("a ticket that went to a colleague meanwhile is not worked on", async () => {
+  const { paseo, created } = daemon();
+  taker = { id: 8, name: "Ben" };
+  await expect(start(input(), connection, paseo, settings)).rejects.toThrow("not_startable");
+  expect(created).toHaveLength(0);
+});
+
+test("what cannot start does not take the ticket", async () => {
+  const { paseo, created } = daemon();
+  const colleague = { id: 8, name: "Ben" };
+  const cases: [Partial<Ticket>, object, string][] = [
+    [{ assignee: colleague }, {}, "not_startable"],
+    [{ status: "working", assignee: colleague }, {}, "not_startable"],
+    [{ status: "review", assignee: me }, {}, "not_startable"],
+    [{ project: { ...stored.project, repo_url: null } }, {}, "no_local_project"],
+    [{ project: { ...stored.project, default_branch: "develop" } }, {}, "no_base_branch"],
+    [{}, { choiceId: "profile:gone" }, "no_model"],
+    [{}, { choiceId: "" }, "no_model"],
+  ];
+  const untouched = stored;
+  for (const [change, request, code] of cases) {
+    stored = { ...untouched, ...change };
+    await expect(start(input(request), connection, paseo, settings), code).rejects.toThrow(code);
+  }
+  const missing = { ...settings, projectPaths: { [`${connection.url}#shop`]: join(cwd, "gone") } };
+  stored = untouched;
+  await expect(start(input(), connection, paseo, missing)).rejects.toThrow("no_local_project");
+  expect(moves).toBe(0);
+  expect(created).toHaveLength(0);
+});
+
+test("a profile without a model runs the provider's default, one without a provider is not offered", async () => {
+  const { paseo } = daemon();
+  expect(await launchConfig(paseo, "profile:bare")).toMatchObject({ provider: "claude/opus" });
+  expect(await launchConfig(paseo, "model:claude/haiku")).toEqual({ provider: "claude/haiku", modeId: "auto" });
+  expect((await choices(paseo)).profiles.map(({ id }) => id)).toEqual(["profile:full", "profile:bare"]);
+});

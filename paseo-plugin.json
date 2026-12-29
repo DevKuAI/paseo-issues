@@ -1,0 +1,15 @@
+{
+  "id": "paseo-issues",
+  "name": "Issues",
+  "description": "Work on your team's tickets with agents: see them, start a session for one, and hand the result in for review.",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "工单",
+      "description": "让 AI 处理团队的工单：查看工单，为它启动会话，做完提交验收。"
+    }
+  }
+}

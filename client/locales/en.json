@@ -1,0 +1,142 @@
+{
+  "tickets": "Tickets",
+  "ticketNumber": "Ticket #{{id}}",
+  "scope": {
+    "label": "Show",
+    "mine": "Mine",
+    "triage": "To triage",
+    "open": "All open"
+  },
+  "status": {
+    "triage": "To triage",
+    "ready": "Ready",
+    "working": "In progress",
+    "needs_info": "Needs info",
+    "review": "To review",
+    "done": "Done",
+    "rejected": "Rejected"
+  },
+  "type": {
+    "bug": "Bug",
+    "data": "Wrong data",
+    "feature": "Feature",
+    "question": "Question",
+    "other": "Other"
+  },
+  "priority": {
+    "low": "Low",
+    "normal": "Normal",
+    "high": "High",
+    "urgent": "Urgent"
+  },
+  "empty": {
+    "mine": "No open tickets are assigned to you.",
+    "triage": "Nothing to triage.",
+    "open": "No open tickets."
+  },
+  "truncated": "Only the first 500 tickets are shown.",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "refresh": "Refresh",
+  "back": "All tickets",
+  "unassigned": "Unassigned",
+  "assignee": "Assignee: {{name}}",
+  "reportedBy": "Reported by {{name}}",
+  "openOriginal": "Open the original",
+  "history": "History",
+  "event": {
+    "created": "created the ticket",
+    "assigned": "assigned it to {{name}}",
+    "unassigned": "unassigned it",
+    "status": "{{old}} → {{new}}",
+    "comment": "commented"
+  },
+  "visibleOutside": "Visible to the reporter",
+  "sessions": "Sessions on this host",
+  "openSession": "Open session",
+  "startDisabled": "No folder on this host is set for {{project}}. Choose one in the plugin's settings.",
+  "openSettings": "Open settings",
+  "action": {
+    "start": "Start with an agent",
+    "accept": "Mark ready",
+    "submit": "Submit for review",
+    "done": "Accept",
+    "return": "Send back",
+    "release": "Put back",
+    "reopen": "Reopen",
+    "needs_info": "Ask for info",
+    "reject": "Reject",
+    "comment": "Comment"
+  },
+  "note": {
+    "label": "Note",
+    "required": "Write a note first.",
+    "public": "Visible to the reporter",
+    "alwaysPublic": "The reporter will see this."
+  },
+  "send": "Send",
+  "cancel": "Cancel",
+  "sending": "Sending…",
+  "start": {
+    "title": "Start on #{{id}}",
+    "profile": "Agent profile",
+    "model": "Model",
+    "none": "Choose…",
+    "worktree": "New worktree",
+    "folder": "Project folder",
+    "where": "Where to work",
+    "in": "In {{path}}",
+    "instructions": "Instructions (optional)",
+    "instructionsHint": "Added to the ticket's text in the first message.",
+    "go": "Start",
+    "starting": "Starting…",
+    "noChoice": "Choose a profile or a model.",
+    "nothing": "This host has no provider that is ready. Set one up in Paseo's settings, then try again."
+  },
+  "settings": {
+    "connection": "Connection",
+    "url": "Server address",
+    "urlHint": "https is required, except for this machine.",
+    "token": "Token",
+    "tokenHint": "Make one under My tokens on the ticket server. It is kept on this host only.",
+    "tokenSaved": "Saved. Leave empty to keep it.",
+    "account": "Signed in as",
+    "save": "Save and test",
+    "saving": "Testing…",
+    "connected": "Connected as {{name}}.",
+    "projects": "Projects",
+    "projectsHint": "Projects are matched by their Git address. Choose a folder where none was found.",
+    "automatic": "Automatic: {{path}}",
+    "notFound": "Not found on this host",
+    "noProjects": "You are not in any project yet.",
+    "sessions": "Sessions",
+    "worktree": "Start in a new worktree",
+    "worktreeHint": "Each ticket gets a branch and folder of its own. You can change it at each start.",
+    "prefix": "Text before the first message",
+    "prefixHint": "For hosts whose rules look at how a session starts. Usually empty.",
+    "savePrefix": "Save"
+  },
+  "error": {
+    "not_connected": "Connect to your ticket server in the plugin's settings first.",
+    "bad_url": "Enter a full address that starts with https://.",
+    "bad_token": "The server does not accept the token. It may have been revoked.",
+    "service_token": "This token belongs to a connected system. Use your own.",
+    "token_needed": "Enter a token for this server.",
+    "unreachable": "The ticket server cannot be reached.",
+    "not_a_ticket_server": "This address does not answer like a ticket server. Check it, and that the plugin is up to date.",
+    "no_local_project": "No folder on this host is set for this project. Choose one in the plugin's settings.",
+    "already_starting": "This ticket is being started already.",
+    "not_startable": "Only a ready ticket, or one you are already working on, can be started. Refresh and look again.",
+    "other_server": "This ticket is on another server than the connected one. Go back to the list.",
+    "no_model": "This profile or model is not available on this host. Choose another.",
+    "no_base_branch": "The project's default branch does not exist in this repository. Check it on the ticket server, or start in the project folder.",
+    "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder."
+  },
+  "agent": {
+    "initializing": "starting",
+    "idle": "idle",
+    "running": "running",
+    "error": "error",
+    "closed": "closed"
+  }
+}

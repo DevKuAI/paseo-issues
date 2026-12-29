@@ -1,0 +1,142 @@
+{
+  "tickets": "工单",
+  "ticketNumber": "工单 #{{id}}",
+  "scope": {
+    "label": "显示",
+    "mine": "我的",
+    "triage": "待分诊",
+    "open": "全部未完成"
+  },
+  "status": {
+    "triage": "待分诊",
+    "ready": "待处理",
+    "working": "处理中",
+    "needs_info": "待补充",
+    "review": "待验收",
+    "done": "已完成",
+    "rejected": "已拒绝"
+  },
+  "type": {
+    "bug": "系统报错",
+    "data": "数据不对",
+    "feature": "新需求",
+    "question": "咨询",
+    "other": "其他"
+  },
+  "priority": {
+    "low": "低",
+    "normal": "普通",
+    "high": "高",
+    "urgent": "紧急"
+  },
+  "empty": {
+    "mine": "没有分配给你的未完成工单。",
+    "triage": "没有待分诊的工单。",
+    "open": "没有未完成的工单。"
+  },
+  "truncated": "只显示前 500 张工单。",
+  "loading": "加载中…",
+  "retry": "重试",
+  "refresh": "刷新",
+  "back": "返回列表",
+  "unassigned": "未分配",
+  "assignee": "处理人：{{name}}",
+  "reportedBy": "提交人：{{name}}",
+  "openOriginal": "打开原工单",
+  "history": "时间线",
+  "event": {
+    "created": "新建了工单",
+    "assigned": "分配给 {{name}}",
+    "unassigned": "放回待领取",
+    "status": "{{old}} → {{new}}",
+    "comment": "评论"
+  },
+  "visibleOutside": "提交方可见",
+  "sessions": "本机会话",
+  "openSession": "打开会话",
+  "startDisabled": "还没有设置「{{project}}」在本机的目录，请在插件设置里选择。",
+  "openSettings": "打开设置",
+  "action": {
+    "start": "交给 AI 处理",
+    "accept": "确认可处理",
+    "submit": "提交验收",
+    "done": "验收通过",
+    "return": "退回修改",
+    "release": "放回待处理",
+    "reopen": "重新打开",
+    "needs_info": "要求补充",
+    "reject": "拒绝",
+    "comment": "评论"
+  },
+  "note": {
+    "label": "说明",
+    "required": "请先填写说明。",
+    "public": "提交方可见",
+    "alwaysPublic": "提交方会看到这段内容。"
+  },
+  "send": "提交",
+  "cancel": "取消",
+  "sending": "提交中…",
+  "start": {
+    "title": "处理工单 #{{id}}",
+    "profile": "智能体配置文件",
+    "model": "模型",
+    "none": "请选择…",
+    "worktree": "新建 worktree",
+    "folder": "项目目录",
+    "where": "工作位置",
+    "in": "位于 {{path}}",
+    "instructions": "补充要求（可选）",
+    "instructionsHint": "和工单内容一起放进首条消息。",
+    "go": "开始",
+    "starting": "启动中…",
+    "noChoice": "请选择配置文件或模型。",
+    "nothing": "本机没有可用的提供方。请先在 Paseo 设置里配置，再重试。"
+  },
+  "settings": {
+    "connection": "连接",
+    "url": "服务地址",
+    "urlHint": "必须是 https，本机地址除外。",
+    "token": "Token",
+    "tokenHint": "在工单系统的「我的 token」里生成，只保存在这台电脑。",
+    "tokenSaved": "已保存，留空则不修改。",
+    "account": "当前账号",
+    "save": "保存并测试",
+    "saving": "测试中…",
+    "connected": "已连接，当前账号：{{name}}。",
+    "projects": "项目",
+    "projectsHint": "按 Git 地址自动匹配本机目录，没找到的请手动选择。",
+    "automatic": "自动匹配：{{path}}",
+    "notFound": "本机没有找到",
+    "noProjects": "你还没有加入任何项目。",
+    "sessions": "会话",
+    "worktree": "默认新建 worktree",
+    "worktreeHint": "每张工单用独立的分支和目录。每次开始时可以改。",
+    "prefix": "首条消息前缀",
+    "prefixHint": "适用于按首条消息开头判断规则的电脑，一般留空。",
+    "savePrefix": "保存"
+  },
+  "error": {
+    "not_connected": "请先在插件设置里连接工单系统。",
+    "bad_url": "请填写完整地址，以 https:// 开头。",
+    "bad_token": "服务器不接受这个 token，可能已被撤销。",
+    "service_token": "这是业务系统的 token，请使用你自己的。",
+    "token_needed": "请填写这个服务器的 token。",
+    "unreachable": "连不上工单系统。",
+    "not_a_ticket_server": "这个地址的返回不像工单系统。请检查地址，并确认插件是最新版本。",
+    "no_local_project": "还没有设置这个项目在本机的目录，请在插件设置里选择。",
+    "already_starting": "这张工单正在启动。",
+    "not_startable": "只能开始「待处理」或你正在处理的工单，请刷新后再看。",
+    "other_server": "这张工单不在当前连接的服务器上，请返回列表。",
+    "no_model": "本机不能使用这个配置文件或模型，请换一个。",
+    "no_base_branch": "这个仓库里没有项目设置的默认分支。请到工单系统核对，或改为在项目目录里开始。",
+    "base_diverged": "项目默认分支在本机和 origin 上各有新提交。请先合并，或改为在项目目录里开始。"
+  },
+  "agent": {
+    "initializing": "启动中",
+    "idle": "空闲",
+    "running": "运行中",
+    "error": "出错",
+    "closed": "已关闭"
+  }
+}

@@ -1,0 +1,77 @@
+import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import { type Choice, type Session, TICKET_LABEL } from "../shared/contracts";
+import { fail } from "./connection";
+
+export type Paseo = PluginHandlerContext["paseo"];
+
+/** The label names the server too: #12 is another ticket elsewhere. */
+export const labelOf = (url: string, id: number): string => `${url}#${id}`;
+
+/** The ticket an agent is for, or null when it is for none of the connected server. */
+export function ticketOf(labels: Readonly<Record<string, string>> | undefined, url: string): number | null {
+  const label = labels?.[TICKET_LABEL];
+  if (!label?.startsWith(`${url}#`)) return null;
+  const id = Number(label.slice(url.length + 1));
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<Session[]> {
+  const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: labelOf(url, id) } } });
+  return entries
+    .map(({ agent }) => agent)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status }));
+}
+
+type Snapshot = Awaited<ReturnType<Paseo["providers"]["waitForReady"]>>["entries"];
+type Profile = NonNullable<Awaited<ReturnType<Paseo["config"]["get"]>>["config"]["agentProfiles"]>[number];
+export type LaunchConfig = Parameters<Paseo["agents"]["create"]>[0]["config"];
+
+const read = async (paseo: Paseo): Promise<{ profiles: readonly Profile[]; providers: Snapshot }> => {
+  const [{ config }, { entries }] = await Promise.all([paseo.config.get(), paseo.providers.waitForReady()]);
+  return { profiles: config.agentProfiles ?? [], providers: entries.filter((entry) => entry.enabled && entry.status === "ready") };
+};
+
+/** The model a profile runs, the provider's default one when it names none; null when it cannot run here. */
+function modelOf(profile: Profile, providers: Snapshot): string | null {
+  const provider = providers.find((entry) => entry.provider === profile.provider);
+  if (!provider) return null;
+  const models = provider.models ?? [];
+  return profile.model || (models.find((item) => item.isDefault) ?? models[0])?.id || null;
+}
+
+/** What a session may run with: the host's agent profiles first, as its owner set them up, then plain models. */
+export async function choices(paseo: Paseo): Promise<{ profiles: Choice[]; models: Choice[] }> {
+  const { profiles, providers } = await read(paseo);
+  return {
+    profiles: profiles
+      .filter((profile) => modelOf(profile, providers))
+      .map((profile) => ({ id: `profile:${profile.id}`, label: profile.name ?? profile.id })),
+    models: providers.flatMap((entry) =>
+      (entry.models ?? []).map((model) => ({ id: `model:${entry.provider}/${model.id}`, label: `${entry.label ?? entry.provider} · ${model.label}` })),
+    ),
+  };
+}
+
+/** All that a choice stands for, read anew: a profile brings its instructions and options, not only its model. */
+export async function launchConfig(paseo: Paseo, choiceId: string): Promise<LaunchConfig> {
+  const { profiles, providers } = await read(paseo);
+  const profile = profiles.find((item) => choiceId === `profile:${item.id}`);
+  if (profile) {
+    const model = modelOf(profile, providers);
+    if (!model) return fail("no_model");
+    return {
+      provider: `${profile.provider}/${model}`,
+      modeId: profile.modeId || undefined,
+      thinkingOptionId: profile.thinkingOptionId || undefined,
+      systemPrompt: profile.systemPrompt || undefined,
+      // featureValues is the older name; what options says counts.
+      options: { ...profile.featureValues, ...profile.options },
+    };
+  }
+  for (const entry of providers) {
+    const model = entry.models?.find((item) => choiceId === `model:${entry.provider}/${item.id}`);
+    if (model) return { provider: `${entry.provider}/${model.id}`, modeId: entry.defaultModeId ?? undefined };
+  }
+  return fail("no_model");
+}
