@@ -19,8 +19,8 @@ export function useStyles(theme: Theme, compact: boolean) {
     const text = { color: c.foreground, fontSize: base, lineHeight: Math.round(base * 1.5) } as const;
     const small = { fontSize: sm, lineHeight: Math.round(sm * 1.5) } as const;
     const pad = compact ? 12 : 16;
-    // The plain border is too faint to show where a field is.
-    const field = { color: c.foreground, fontSize: base, borderWidth: 1, borderColor: c.foregroundMuted, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: c.surface1 } as const;
+    // The plain border is too faint to show where a field is. The focus ring lies on it, not around it.
+    const field = { color: c.foreground, fontSize: base, borderWidth: 1, borderColor: c.foregroundMuted, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: c.surface1, outlineOffset: -1 } as const;
     const column = (width: number) => ({ width: compact ? undefined : width });
     return {
       screen: { flex: 1, backgroundColor: c.surface0 },
@@ -79,9 +79,18 @@ export function useStyles(theme: Theme, compact: boolean) {
       chip: { paddingHorizontal: 10, paddingVertical: compact ? 9 : 6, borderRadius: 999, borderWidth: 1, borderColor: c.border },
       chipActive: { backgroundColor: c.surface2, borderColor: c.foregroundMuted },
       chipActiveText: { color: c.foreground, fontWeight: "600" },
-      // As Paseo's own primary buttons: the page's colors the other way round.
-      primary: { paddingHorizontal: 14, paddingVertical: compact ? 10 : 8, borderRadius: 8, backgroundColor: c.foreground },
-      primaryText: { color: c.surface0, fontSize: base, fontWeight: "500", textAlign: "center" },
+      // Actions share one shape and height; pills are for choices. The primary one is in the page's colors
+      // the other way round, as Paseo's own.
+      action: { minHeight: compact ? 44 : 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: c.border },
+      actionText: { color: c.foreground, fontSize: base, textAlign: "center" },
+      primary: { backgroundColor: c.foreground, borderColor: c.foreground },
+      primaryText: { color: c.surface0, fontWeight: "500" },
+      dangerText: { color: c.statusDanger },
+      switchRow: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: compact ? 44 : 36 },
+      track: { width: 36, height: 20, borderRadius: 10, padding: 2, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.foregroundMuted },
+      trackOn: { backgroundColor: c.foreground, borderColor: c.foreground },
+      thumb: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.foregroundMuted },
+      thumbOn: { backgroundColor: c.surface0, transform: [{ translateX: 16 }] },
       icon: { minWidth: compact ? 40 : 30, height: compact ? 40 : 30, paddingHorizontal: 6, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
       tooltip: { position: "absolute", bottom: "100%", right: 0, marginBottom: 4, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, backgroundColor: c.foreground, zIndex: 10 },
       tooltipText: { color: c.surface0, fontSize: sm },
@@ -107,10 +116,11 @@ export const webAria = (props: Record<string, string | boolean | undefined>) => 
 
 type Press = { pressed: boolean; hovered?: boolean };
 
-/** With `active` it is one option of a group, pressed or not; else an action. */
+/** With `active` it is one option of a group, a pill that is pressed or not; else an action. */
 export function Button(props: { styles: Styles; label: string; onPress(): void; kind?: "primary" | "danger"; active?: boolean; disabled?: boolean }) {
   const { styles, kind, active, disabled } = props;
   const primary = kind === "primary";
+  const option = active !== undefined;
   return (
     <Pressable
       accessibilityRole="button"
@@ -119,9 +129,9 @@ export function Button(props: { styles: Styles; label: string; onPress(): void; 
       {...webAria({ "aria-pressed": active })}
       disabled={disabled}
       onPress={props.onPress}
-      style={({ pressed, hovered }: Press) => [primary ? styles.primary : styles.chip, hovered && !disabled && !primary && styles.hover, active && styles.chipActive, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed, hovered }: Press) => [option ? styles.chip : styles.action, primary && styles.primary, hovered && !disabled && !primary && styles.hover, active && styles.chipActive, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      <Text style={[primary ? styles.primaryText : kind === "danger" ? styles.danger : active === false ? styles.muted : styles.small, active && styles.chipActiveText]}>{props.label}</Text>
+      <Text style={option ? [styles.muted, active && styles.chipActiveText] : [styles.actionText, primary && styles.primaryText, kind === "danger" && styles.dangerText]}>{props.label}</Text>
     </Pressable>
   );
 }
@@ -150,6 +160,22 @@ export function Tabs<Value extends string>(props: { styles: Styles; label: strin
         );
       })}
     </View>
+  );
+}
+
+/** A switch in a dialog, in line with its fields: the one of Paseo's settings brings the padding of a settings card. */
+export function Switch(props: { styles: Styles; label: string; hint?: string; value: boolean; onChange(value: boolean): void }) {
+  const { styles, value } = props;
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={props.label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => props.onChange(!value)} style={styles.switchRow}>
+      <View style={styles.grow}>
+        <Text style={styles.text}>{props.label}</Text>
+        {props.hint ? <Text style={styles.muted}>{props.hint}</Text> : null}
+      </View>
+      <View style={[styles.track, value && styles.trackOn]}>
+        <View style={[styles.thumb, value && styles.thumbOn]} />
+      </View>
+    </Pressable>
   );
 }
 

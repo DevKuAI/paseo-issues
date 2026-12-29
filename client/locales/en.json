@@ -80,7 +80,10 @@
     "label": "Note",
     "required": "Write a note first.",
     "public": "Visible to the reporter",
-    "alwaysPublic": "The reporter will see this."
+    "alwaysPublic": "The reporter will see this.",
+    "comment": "Comment",
+    "publicHint": "The system that submitted the ticket gets this text.",
+    "optional": "Note (optional)"
   },
   "send": "Send",
   "cancel": "Cancel",
@@ -89,7 +92,6 @@
     "title": "Start on #{{id}}",
     "profile": "Agent profile",
     "model": "Model",
-    "none": "Choose…",
     "worktree": "New worktree",
     "folder": "Project folder",
     "where": "Where to work",
@@ -101,9 +103,11 @@
     "nothing": "This host has no provider that is ready. Set one up in Paseo's settings, then try again.",
     "continue": "Carry on from the handover",
     "continueHint": "Starts from branch {{branch}} instead of the project's.",
-    "otherModel": "Or a model alone",
+    "otherModel": "Choose a model instead",
     "goWith": "Start with {{name}}",
-    "worktreeOf": "A new branch and folder, from {{path}}"
+    "worktreeOf": "A new branch and folder, from {{path}}",
+    "hideModels": "Hide the models",
+    "modelIs": "Model: {{name}}. Change"
   },
   "settings": {
     "connection": "Connection",

@@ -1,13 +1,13 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { useRpc } from "@getpaseo/plugin/client";
-import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
+import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, isWorkOf, mergeWork, moveTicket } from "../shared/contracts";
 import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
-import { Button, IconButton, NoteInput, type Styles, shortTime } from "./kit";
+import { Button, IconButton, NoteInput, type Styles, Switch, shortTime } from "./kit";
 import { answer, useWords } from "./messages";
 import { StartModal } from "./start-modal";
 import { WorkSection } from "./work-section";
@@ -253,20 +253,20 @@ function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; ac
       <Modal.Content>
         <NoteInput
           styles={styles}
-          label={t("note.label")}
+          label={t(action.name === "comment" ? "note.comment" : action.note === "optional" ? "note.optional" : "note.label")}
           value={note}
           autoFocus
           onChange={(value) => {
             setNote(value);
             setMissing(false);
           }}
-          hint={action.note === "public" ? t("note.alwaysPublic") : undefined}
+          hint={action.note === "public" && props.ticket.from_service ? t("note.alwaysPublic") : undefined}
         />
         {missing ? <Text style={styles.danger}>{t("note.required")}</Text> : null}
-        {mergeable ? <SettingsSwitch label={t("work.merge", { base: mergeable.base })} hint={t("work.mergeHint")} value={merging} onValueChange={setMerging} /> : null}
+        {mergeable ? <Switch styles={styles} label={t("work.merge", { base: mergeable.base })} hint={t("work.mergeHint")} value={merging} onChange={setMerging} /> : null}
         {mergeable && merging && mergeable.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: mergeable.uncommitted.length })}</Text> : null}
-        {tellable ? <SettingsSwitch label={t("work.tell")} hint={t("work.tellHint")} value={telling} onValueChange={setTelling} /> : null}
-        {action.note === "public" ? null : <SettingsSwitch label={t("note.public")} value={isPublic} onValueChange={setPublic} />}
+        {tellable ? <Switch styles={styles} label={t("work.tell")} hint={t("work.tellHint")} value={telling} onChange={setTelling} /> : null}
+        {action.note === "public" || !props.ticket.from_service ? null : <Switch styles={styles} label={t("note.public")} hint={t("note.publicHint")} value={isPublic} onChange={setPublic} />}
         <View style={styles.row}>
           <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("send")} disabled={send.isPending} onPress={submit} />
           <Button styles={styles} label={t("cancel")} onPress={props.onClose} />

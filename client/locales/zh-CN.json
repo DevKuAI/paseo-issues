@@ -80,7 +80,10 @@
     "label": "说明",
     "required": "请先填写说明。",
     "public": "提交方可见",
-    "alwaysPublic": "提交方会看到这段内容。"
+    "alwaysPublic": "提交方会看到这段内容。",
+    "comment": "内容",
+    "publicHint": "打开后，提交工单的业务系统会收到这段内容。",
+    "optional": "说明（可选）"
   },
   "send": "提交",
   "cancel": "取消",
@@ -89,7 +92,6 @@
     "title": "处理工单 #{{id}}",
     "profile": "智能体配置文件",
     "model": "模型",
-    "none": "请选择…",
     "worktree": "新建 worktree",
     "folder": "项目目录",
     "where": "工作位置",
@@ -101,9 +103,11 @@
     "nothing": "本机没有可用的提供方。请先在 Paseo 设置里配置，再重试。",
     "continue": "接着已有工作做",
     "continueHint": "从分支 {{branch}} 开始，不从项目默认分支开始。",
-    "otherModel": "或直接选模型",
+    "otherModel": "直接选模型",
     "goWith": "用「{{name}}」开始",
-    "worktreeOf": "新分支、新目录，来自 {{path}}"
+    "worktreeOf": "新分支、新目录，来自 {{path}}",
+    "hideModels": "收起模型",
+    "modelIs": "模型：{{name}}，更换"
   },
   "settings": {
     "connection": "连接",

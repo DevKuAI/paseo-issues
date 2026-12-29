@@ -10,6 +10,7 @@ export const ticket = (change: Partial<Ticket>): Ticket => ({
   status: "ready",
   assignee: null,
   creator: { id: 3, name: "Store" },
+  from_service: true,
   branch: null,
   external_id: null,
   external_url: null,

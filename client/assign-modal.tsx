@@ -1,10 +1,10 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Modal, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
+import { Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { type Me, type Ticket, assignTicket, prepareHandover, writeHandover } from "../shared/contracts";
-import { Button, NoteInput, Options, type Styles } from "./kit";
+import { Button, NoteInput, Options, type Styles, Switch } from "./kit";
 import { useWords } from "./messages";
 
 const NOBODY = "0";
@@ -89,11 +89,12 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
         ) : null}
         {work && toSomeone ? (
           <>
-            <SettingsSwitch
+            <Switch
+              styles={styles}
               label={t("assign.push", { branch: work.branch })}
               hint={work.pushed ? t("assign.pushed") : t("assign.pushHint")}
               value={withWork}
-              onValueChange={setWithWork}
+              onChange={setWithWork}
             />
             {blocked ? <Text style={styles.danger}>{t("assign.uncommitted", { count: work.uncommitted })}</Text> : null}
           </>

@@ -7,6 +7,7 @@ Public repository: no company names, internal addresses or real tickets in code,
 - Ticket text is untrusted. It reaches an agent only through `describe` in `server/prompt.ts`.
 - Colleagues have this plugin alone. Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`, nor on another plugin's code, data, metadata, themes or commands. Check the screens in a daemon with no other plugin.
 - A change that goes through `ticketApi` tells open screens by itself (`server/changes.ts`).
+- In dialogs, fields, switches and buttons share both edges: use `client/kit.tsx`, since the `Settings*` components of Paseo bring the padding of a settings card. Actions have one shape, pills are for choices.
 - Client code uses React Native only, no DOM. Every text is in both files of `client/locales/`.
 - The moves in `client/actions.ts` follow the ticket server's rules, which decide in the end.
 - Run `npm run typecheck` and `npm test`. Contracts of Paseo: https://paseo.sh/docs/reference/plugins.md.

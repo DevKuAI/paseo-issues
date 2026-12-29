@@ -59,6 +59,8 @@ export const ticket = z.object({
   status: z.string(),
   assignee: person.nullable(),
   creator: person.nullable(),
+  /** Whether a system submitted it, and so hears what is public. */
+  from_service: z.boolean().default(true),
   /** Where the work so far was pushed, when the ticket was handed over with some. */
   branch: z.string().nullable(),
   external_id: z.string().nullable(),
