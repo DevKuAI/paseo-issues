@@ -4,7 +4,7 @@ import { ticketApi } from "./api";
 import { requireConnection } from "./connection";
 import { whereabouts } from "./git";
 import { describe } from "./prompt";
-import { SUBMITTED, ticketOf } from "./sessions";
+import { SUBMITTED, outdated, ticketOf } from "./sessions";
 
 /** The server sees the user's token; the line tells readers that an agent wrote it, and where its work is. */
 export const signed = (text: string, provider: string, where?: string | null): string => `${text}\n\n\`${["agent", provider, where].filter(Boolean).join(" · ")}\``;
@@ -29,6 +29,10 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
     const [ticket, me] = await Promise.all([api.ticket(id), api.me()]);
     if (ticket.assignee?.id !== me.id || ticket.status !== "working") {
       throw new Error(`Ticket #${id} is no longer being worked on by this user (status ${ticket.status}). Stop working on it and tell the user.`);
+    }
+    // The same user may have started another session on the new text; what this one made is not that.
+    if (outdated(labels, ticket)) {
+      throw new Error(`The client has agreed to another text for ticket #${id} since this session was started. Stop working on it and tell the user, who starts a new session for the new text.`);
     }
     return { api, id };
   };

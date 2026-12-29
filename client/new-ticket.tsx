@@ -1,56 +1,64 @@
+import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
-import { PRIORITIES, TYPES, createTicket, getDraft, listProjects, writeDraft } from "../shared/contracts";
-import { forget, keep, useKept } from "./kept";
+import { type Confirmed, PRIORITIES, TYPES, createTicket, getDraft, listProjects, writeDraft } from "../shared/contracts";
+import { useConfirmation } from "./confirmation";
+import { openDraft } from "./drafts";
+import { forget, useKept } from "./kept";
 import { Button, Field, Options, Problem, type Styles } from "./kit";
 import { useWords } from "./messages";
 
 const MAX_TITLE = 255;
 
-/** The draft that is not a session's. */
-const OWN = "new:own:";
+/** Where the first text comes from: a session that writes it, or what `give` was called with. */
+export type Origin = { agentId?: string; given?: string };
 
-/** Starts a draft with the text typed after /ticket, or without one goes on with the last. Returns what tells the screen to open it. */
-export function give(text: string, projectPath: string | null): string {
-  if (text.trim()) {
-    const { title, content } = split(text);
-    forget(OWN);
-    keep(`${OWN}title`, title);
-    keep(`${OWN}content`, content);
-    keep(`${OWN}path`, projectPath);
-  }
-  return String(Date.now());
-}
+type ProjectList = RpcOutput<typeof listProjects>;
+type Props = { styles: Styles; origin: Origin; onClose(): void; onCreated(ticket: { server: string; id: number }): void };
 
-/** With a session, that one writes the first text. */
-export type Origin = { agentId?: string };
-
-function split(text: string): { title: string; content: string } {
-  const [first = "", ...rest] = text.trim().split("\n");
-  const title = first.trim();
-  // A first line too long for a title stays whole in the content.
-  return title.length > MAX_TITLE ? { title: `${title.slice(0, MAX_TITLE - 1)}…`, content: text.trim() } : { title, content: rest.join("\n").trim() };
-}
-
-export function NewTicketModal(props: { styles: Styles; origin: Origin; onClose(): void; onCreated(ticket: { server: string; id: number }): void }) {
+export function NewTicketModal(props: Props) {
   const { styles } = props;
-  const agentId = props.origin.agentId ?? null;
-  const draftKey = agentId ? `new:${agentId}:` : OWN;
-  const { t, word, problem } = useWords();
-  const toast = useToast();
+  const { t, problem } = useWords();
   const loadProjects = useRpc(listProjects);
   const projects = useQuery({ queryKey: ["paseo-issues", "projects"], queryFn: () => loadProjects({}), retry: false });
   // The server this form was opened for: with another connected by now, the daemon refuses it.
-  const [server, setServer] = useState<string | null>(null);
-  if (server === null && projects.data) setServer(projects.data.server);
-  const all = projects.data?.projects ?? [];
+  const [first, setFirst] = useState<ProjectList | null>(null);
+  if (first === null && projects.data) setFirst(projects.data);
+  // What was read last of that server: a project's settings may have changed.
+  const opened = first && projects.data?.server === first.server ? projects.data : first;
+  return (
+    <Modal title={t("action.create")} open onOpenChange={(open) => !open && props.onClose()}>
+      <Modal.Content>
+        {opened ? (
+          <Form {...props} {...opened} />
+        ) : projects.isError ? (
+          <>
+            <Problem styles={styles} text={problem(projects.error)} />
+            <View style={styles.row}>
+              <Button styles={styles} label={t("retry")} disabled={projects.isFetching} onPress={() => void projects.refetch()} />
+            </View>
+          </>
+        ) : (
+          <Text style={styles.muted}>{t("loading")}</Text>
+        )}
+      </Modal.Content>
+    </Modal>
+  );
+}
+
+/** Its drafts belong to the server: what one team's client agreed to is not for another's. */
+function Form(props: Props & ProjectList) {
+  const { styles, server, projects: all } = props;
+  const agentId = props.origin.agentId ?? null;
+  const [draftKey] = useState(() => openDraft(server, props.origin));
+  const { t, word, problem } = useWords();
+  const toast = useToast();
   const [picked, setProject] = useKept<string | null>(`${draftKey}project`, null);
   const [path] = useKept<string | null>(`${draftKey}path`, null);
   const here = path ? all.find(({ matchedPath }) => matchedPath === path)?.key : undefined;
-  // A draft may be from before another server was connected, which has other projects.
   const project = all.find(({ key }) => key === picked)?.key ?? here ?? (all.length === 1 ? all[0]?.key : undefined) ?? null;
   const [type, setType] = useKept<(typeof TYPES)[number]>(`${draftKey}type`, "feature");
   const [priority, setPriority] = useKept<(typeof PRIORITIES)[number]>(`${draftKey}priority`, "normal");
@@ -60,6 +68,8 @@ export function NewTicketModal(props: { styles: Styles; origin: Origin; onClose(
   const contentRef = useRef<TextInput>(null);
   const projectRef = useRef<View>(null);
   const [checked, setChecked] = useState(false);
+  const asks = type === "feature" && all.find(({ key }) => key === project)?.needs_confirmation === true;
+  const confirmation = useConfirmation(styles, `${draftKey}${project}:`, asks);
 
   const readDraft = useRpc(getDraft);
   const draft = useQuery({
@@ -96,10 +106,9 @@ export function NewTicketModal(props: { styles: Styles; origin: Origin; onClose(
 
   const make = useRpc(createTicket);
   const send = useMutation({
-    mutationFn: async (chosen: string) => {
-      const at = server ?? "";
-      const { id } = await make({ server: at, project: chosen, type, priority, title: title.trim(), content: content.trim(), agentId });
-      return { server: at, id };
+    mutationFn: async ({ chosen, confirmed }: { chosen: string; confirmed: Confirmed | null }) => {
+      const { id } = await make({ server, project: chosen, type, priority, title: title.trim(), content: content.trim(), confirmation: confirmed, agentId });
+      return { server, id };
     },
     onSuccess: (made) => {
       forget(draftKey);
@@ -109,64 +118,69 @@ export function NewTicketModal(props: { styles: Styles; origin: Origin; onClose(
   });
   // Checked on press, so that the button never sits dead without saying why.
   const submit = () => {
-    if (project && title.trim() && content.trim()) return send.mutate(project);
+    const ready = project !== null && Boolean(title.trim() && content.trim());
+    const confirmed = asks ? confirmation.read(ready) : null;
+    if (ready && (confirmed || !asks)) return send.mutate({ chosen: project, confirmed });
     setChecked(true);
+    if (ready) return;
     (!title.trim() ? titleRef : !content.trim() ? contentRef : projectRef).current?.focus();
   };
   const missing = (text: string, lacks: boolean) => (checked && lacks ? text : null);
   return (
-    <Modal title={t("action.create")} open onOpenChange={(open) => !open && props.onClose()}>
-      <Modal.Content>
-        {writing ? <Text style={styles.muted}>{t("create.writing")}</Text> : null}
-        {state === "failed" ? <Text style={styles.danger}>{t("create.failed")}</Text> : null}
-        {draft.isError ? <Text style={styles.danger}>{problem(draft.error)}</Text> : null}
-        <Problem styles={styles} text={write.error ? problem(write.error) : null} />
-        {projects.isError ? <Text style={styles.danger}>{problem(projects.error)}</Text> : null}
-        <Field
+    <>
+      {writing ? <Text style={styles.muted}>{t("create.writing")}</Text> : null}
+      {state === "failed" ? <Text style={styles.danger}>{t("create.failed")}</Text> : null}
+      {draft.isError ? <Text style={styles.danger}>{problem(draft.error)}</Text> : null}
+      <Problem styles={styles} text={write.error ? problem(write.error) : null} />
+      <Field
+        styles={styles}
+        single
+        inputRef={titleRef}
+        label={t("create.name")}
+        value={title}
+        onChange={setTitle}
+        placeholder={t("create.nameHint")}
+        error={missing(t("create.needName"), !title.trim())}
+        maxLength={MAX_TITLE}
+        disabled={writing}
+        autoFocus={!agentId}
+      />
+      <Field
+        styles={styles}
+        inputRef={contentRef}
+        label={t("create.content")}
+        value={content}
+        onChange={setContent}
+        placeholder={t("create.contentHint")}
+        error={missing(t("create.needContent"), !content.trim())}
+        disabled={writing}
+        hint={written ? t("create.check") : undefined}
+      />
+      <View style={{ gap: 4 }}>
+        <Options styles={styles} firstRef={projectRef} error={missing(t("create.needProject"), !project)} label={t("create.project")} value={project} options={all.map(({ key, name }) => ({ value: key, label: name }))} onChange={setProject} />
+        {!all.length ? <Text style={styles.muted}>{t("settings.noProjects")}</Text> : null}
+      </View>
+      <Options<(typeof TYPES)[number]> styles={styles} label={t("create.type")} value={type} options={TYPES.map((value) => ({ value, label: word("type", value) }))} onChange={setType} />
+      <Options<(typeof PRIORITIES)[number]> styles={styles} label={t("create.priority")} value={priority} options={PRIORITIES.map((value) => ({ value, label: word("priority", value) }))} onChange={setPriority} />
+      {asks ? (
+        <>
+          <Text style={styles.muted}>{t("confirm.needed")}</Text>
+          {confirmation.fields}
+        </>
+      ) : null}
+      <Problem styles={styles} text={send.error ? problem(send.error) : null} />
+      <View style={styles.row}>
+        <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("create.submit")} disabled={send.isPending || writing} onPress={submit} />
+        {agentId && !writing ? <Button styles={styles} label={t("create.again")} onPress={() => writeNow()} /> : null}
+        <Button
           styles={styles}
-          single
-          inputRef={titleRef}
-          label={t("create.name")}
-          value={title}
-          onChange={setTitle}
-          placeholder={t("create.nameHint")}
-          error={missing(t("create.needName"), !title.trim())}
-          maxLength={MAX_TITLE}
-          disabled={writing}
-          autoFocus={!agentId}
+          label={t("cancel")}
+          onPress={() => {
+            forget(draftKey);
+            props.onClose();
+          }}
         />
-        <Field
-          styles={styles}
-          inputRef={contentRef}
-          label={t("create.content")}
-          value={content}
-          onChange={setContent}
-          placeholder={t("create.contentHint")}
-          error={missing(t("create.needContent"), !content.trim())}
-          disabled={writing}
-          hint={written ? t("create.check") : undefined}
-        />
-        <View style={{ gap: 4 }}>
-          <Options styles={styles} firstRef={projectRef} error={missing(t("create.needProject"), !project)} label={t("create.project")} value={project} options={all.map(({ key, name }) => ({ value: key, label: name }))} onChange={setProject} />
-          {projects.isPending ? <Text style={styles.muted}>{t("loading")}</Text> : null}
-          {projects.data && !all.length ? <Text style={styles.muted}>{t("settings.noProjects")}</Text> : null}
-        </View>
-        <Options<(typeof TYPES)[number]> styles={styles} label={t("create.type")} value={type} options={TYPES.map((value) => ({ value, label: word("type", value) }))} onChange={setType} />
-        <Options<(typeof PRIORITIES)[number]> styles={styles} label={t("create.priority")} value={priority} options={PRIORITIES.map((value) => ({ value, label: word("priority", value) }))} onChange={setPriority} />
-        <Problem styles={styles} text={send.error ? problem(send.error) : null} />
-        <View style={styles.row}>
-          <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("create.submit")} disabled={send.isPending || writing} onPress={submit} />
-          {agentId && !writing ? <Button styles={styles} label={t("create.again")} onPress={() => writeNow()} /> : null}
-          <Button
-            styles={styles}
-            label={t("cancel")}
-            onPress={() => {
-              forget(draftKey);
-              props.onClose();
-            }}
-          />
-        </View>
-      </Modal.Content>
-    </Modal>
+      </View>
+    </>
   );
 }

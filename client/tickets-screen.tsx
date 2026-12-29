@@ -3,7 +3,7 @@ import { FlatList, TextInput } from "@getpaseo/plugin/client/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, watchTickets } from "../shared/contracts";
+import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, unconfirmed, watchTickets } from "../shared/contracts";
 import { canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { keep, take, useKept } from "./kept";
@@ -67,7 +67,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const asked = params.draftFrom ?? params.create;
   const [settled, setSettled] = useState<string | undefined>();
   if (!asked && settled) setSettled(undefined);
-  const origin: Origin | null = asked && asked !== settled ? { agentId: params.draftFrom } : creating ? {} : null;
+  const origin: Origin | null = asked && asked !== settled ? { agentId: params.draftFrom, given: params.create } : creating ? {} : null;
   const closeNew = () => {
     setCreating(false);
     setSettled(asked);
@@ -217,7 +217,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             stacked={stacked}
             ticket={item}
             label={`${data?.server}#${item.id}`}
-            startable={Boolean(me && canStart(item, me))}
+            startable={Boolean(me && canStart(item, me)) && !unconfirmed(item)}
             first={stacked && index === 0}
             last={index === visible.length - 1}
             takeFocus={!returned && index === back}
@@ -289,6 +289,7 @@ function Row(props: {
       <View style={[styles.tableRow, props.first && styles.firstRow]}>
         <View style={styles.colStatus}>
           <Text style={styles.small}>{word("status", ticket.status)}</Text>
+          {unconfirmed(ticket) ? <Text style={styles.warning}>{t("confirm.short")}</Text> : null}
           {sessions[0] ? <SessionState styles={styles} session={sessions[0]} /> : null}
         </View>
         <Pressable ref={link} accessibilityRole="button" accessibilityLabel={`#${ticket.id} ${ticket.title}`} onPress={props.onOpen} style={styles.colTicket}>

@@ -15,11 +15,17 @@ function entry(event: TicketEvent): string {
   return inside("ticket_entry", event.body ?? "", about.map(([name, value]) => ` ${name}=${attribute(value ?? "")}`).join(""));
 }
 
+/** What holds a session to what the client agreed to. */
+const scope = ({ confirmation }: Ticket): string[] =>
+  confirmation ? ["Build what the client agreed to, and no more. If it cannot be done that way, or needs something the text does not mention, stop and say so in your reply: only people can agree on a change with the client."] : [];
+
 /** The ticket as an agent reads it, in the first message and from the ticket_read tool. */
 export function describe(ticket: Ticket): string {
-  const said = (ticket.events ?? []).filter((event) => event.body).map(entry);
+  // A confirmation keeps the text it replaced, which must not be built any more.
+  const said = (ticket.events ?? []).filter((event) => event.body && event.kind !== "confirmed").map(entry);
   return [
     `Ticket #${ticket.id} · project ${tame(ticket.project.name)} (${ticket.project.key}) · type ${ticket.type} · priority ${ticket.priority} · status ${ticket.status}`,
+    ...(ticket.confirmation ? [`The client agreed to the title and content below, as version ${ticket.confirmation.version}.`] : []),
     inside("ticket_title", ticket.title),
     inside("ticket_content", ticket.content),
     ...said,
@@ -34,6 +40,7 @@ export function returned(ticket: Ticket): string {
     `The review sent ticket #${ticket.id} back for changes.`,
     last?.body ? entry(last) : "No reason was written. Read the ticket's history with ticket_read, and ask if it does not say what to change.",
     "Make the changes on the same branch, check them, commit, and call ticket_submit again. Do not push, merge or deploy unless the person you work for asks.",
+    ...scope(ticket),
   ].join("\n\n");
 }
 
@@ -45,6 +52,7 @@ export function firstMessage(ticket: Ticket, options: { prefix: string; instruct
     [
       "How to work on it:",
       "- Follow the rules of this repository.",
+      ...scope(ticket).map((line) => `- ${line}`),
       ...(options.carriedOn ? [`- A colleague began this work and pushed it as ${options.carriedOn}; your branch starts from there. Read their handover note in the ticket and their commits first, and carry on instead of starting over. You have taken over: what the note leaves open, or leaves to a colleague, is now yours to finish.`] : []),
       "- Note progress worth keeping for the team with the ticket_comment tool. People outside the team do not see it.",
       ...(options.worktree ? ["- You are on a branch of your own. Commit your work there."] : []),

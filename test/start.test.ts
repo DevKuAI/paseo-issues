@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Paseo } from "../server/sessions";
-import { choices, launchConfig } from "../server/sessions";
+import { choices, launchConfig, textMark } from "../server/sessions";
 import { start } from "../server/start";
-import { TICKET_LABEL, type Ticket, preferences } from "../shared/contracts";
+import { TEXT_LABEL, TICKET_LABEL, type Ticket, preferences } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
@@ -90,7 +90,7 @@ test("a start takes the ticket and brings the whole profile", async () => {
   await start(input(), connection, paseo, settings);
   expect(moves).toBe(1);
   expect(worktrees).toMatchObject([{ baseBranch: "refs/heads/main", branchName: `ticket/${stored.id}` }]);
-  expect(created).toMatchObject([{ config: { provider: "claude/opus", modeId: "auto", systemPrompt: "be brief", options: { fast: true, old: 1 } }, labels: { [TICKET_LABEL]: `${connection.url}#${stored.id}` } }]);
+  expect(created).toMatchObject([{ config: { provider: "claude/opus", modeId: "auto", systemPrompt: "be brief", options: { fast: true, old: 1 } }, labels: { [TICKET_LABEL]: `${connection.url}#${stored.id}`, [TEXT_LABEL]: textMark(stored) } }]);
 });
 
 test("asking again with the same request finds the session, a new request makes another", async () => {

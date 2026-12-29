@@ -30,6 +30,15 @@ test("the first message starts with the prefix and names the limits", () => {
   expect(firstMessage(ticket({}), { prefix: "", instructions: "", worktree: false })).not.toContain("Commit your work");
 });
 
+test("an agent builds what the client agreed to, and does not see what that replaced", () => {
+  const replaced: TicketEvent = { ...said("替换前的内容: by city"), kind: "confirmed", old: "1", new: "2" };
+  const text = firstMessage(ticket({ confirmation: { by: "Boss", at: "2026-12-29T00:00:00Z", version: 2, evidence: "https://chat.example.com/1" }, events: [replaced] }), { prefix: "", instructions: "", worktree: true });
+  expect(text).toContain("as version 2");
+  expect(text).toContain("and no more");
+  expect(text).not.toContain("by city");
+  expect(firstMessage(ticket({}), { prefix: "", instructions: "", worktree: true })).not.toContain("client");
+});
+
 test("a bare status change is left out", () => {
   const text = describeTicket(ticket({ events: [{ ...said("x"), kind: "status", old: "triage", new: "ready", body: null }, said("only on Safari")] }));
   expect(text).toContain("only on Safari");

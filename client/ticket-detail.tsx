@@ -4,9 +4,10 @@ import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, useToast } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
-import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, isWorkOf, mergeWork, moveTicket } from "../shared/contracts";
+import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, isWorkOf, mergeWork, moveTicket, unconfirmed } from "../shared/contracts";
 import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
+import { ConfirmModal } from "./confirm-modal";
 import { forget, useKept } from "./kept";
 import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble } from "./kit";
 import { answer, useWords } from "./messages";
@@ -18,7 +19,7 @@ const QUERY_KEY = ["paseo-issues"];
 
 export function TicketDetail(props: PluginScreenProps & { openSettings(): void; server: string; id: number; styles: Styles }) {
   const { styles, server, id } = props;
-  const { t, word, time, problem } = useWords();
+  const { t, word, time, when, problem } = useWords();
   const toast = useToast();
   const load = useRpc(getTicket);
   const query = useQuery({ queryKey: [...QUERY_KEY, "ticket", server, id], queryFn: () => answer(() => load({ server, id })), refetchInterval: 30_000, retry: false });
@@ -42,6 +43,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   /** The session shown in place of the ticket. */
   const [chat, setChat] = useState<{ agentId: string; title: string } | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   /** Only for a refresh the user asked for: those by themselves must not make the button flicker. */
   const [refreshing, setRefreshing] = useState(false);
   const refresh = () => {
@@ -51,6 +53,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const changed = () => {
     setActing(null);
     setAssigning(false);
+    setConfirming(false);
     void queries.invalidateQueries({ queryKey: QUERY_KEY });
   };
 
@@ -90,10 +93,13 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   }
 
   const { ticket, me, localPath, sessions } = query.data.value;
+  // Until the client agrees, that is the next step in place of starting.
+  const waits = unconfirmed(ticket);
   const actions = actionsFor(ticket);
-  const moves = actions.filter(({ to }) => to);
+  const moves = actions.filter(({ to, name }) => to && !(waits && name === "accept"));
   const comment = actions.find(({ to }) => !to);
-  const startable = canStart(ticket, me);
+  const startable = canStart(ticket, me) && !waits;
+  const { confirmation } = ticket;
   const minutes = ticket.closed_at ? (Date.parse(ticket.closed_at) - Date.parse(ticket.created_at)) / 60_000 : null;
   const times = [ticket.worked_minutes === null ? null : t("times.worked", { time: time(ticket.worked_minutes) }), minutes === null ? null : t("times.total", { time: time(minutes) })];
   const again = ticket.status === "working" && sessions.length > 0;
@@ -116,9 +122,17 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           </View>
         </View>
 
+        {confirmation ? (
+          <View style={styles.row}>
+            <Text style={styles.muted}>{t("confirm.done", { name: confirmation.by, time: when(confirmation.at), version: confirmation.version })}</Text>
+            {confirmation.evidence && /^https?:\/\/\S+$/u.test(confirmation.evidence) ? <ExternalLink href={confirmation.evidence}>{t("confirm.open")}</ExternalLink> : confirmation.evidence ? <Text style={styles.muted}>{confirmation.evidence}</Text> : null}
+          </View>
+        ) : null}
+        {waits ? <Text style={styles.warning}>{t("confirm.waits")}</Text> : null}
         {ticket.branch ? <Text style={styles.muted}>{t("workBranch", { branch: ticket.branch })}</Text> : null}
         {trouble ? <Text style={styles.danger}>{problem(trouble)}</Text> : null}
         <View style={styles.row}>
+          {waits ? <Button styles={styles} kind="primary" label={t("confirm.record")} onPress={() => setConfirming(true)} /> : null}
           {canTell ? <Button styles={styles} kind="primary" label={t("action.carryOn")} disabled={carryOn.isPending} onPress={() => carryOn.mutate()} /> : null}
           {startable ? <Button styles={styles} kind={again ? undefined : "primary"} label={t(again ? "action.startAgain" : "action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
           {moves.map((action) => (
@@ -127,12 +141,13 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
               styles={styles}
               label={t(`action.${action.name}`)}
               disabled={action.merges && withWork && found.isPending}
-              kind={action.name === "reject" ? "danger" : action.main && !startable ? "primary" : undefined}
+              kind={action.name === "reject" ? "danger" : action.main && !startable && !waits ? "primary" : undefined}
               onPress={() => setActing(action)}
             />
           ))}
           {/* These leave the ticket's status alone, so they are quieter than what moves it. */}
           {comment ? <IconButton styles={styles} showLabel icon="MessageSquarePlus" label={t("action.comment")} onPress={() => setActing(comment)} /> : null}
+          {confirmation && !["done", "rejected"].includes(ticket.status) ? <IconButton styles={styles} showLabel icon="FileCheck" label={t("confirm.again")} onPress={() => setConfirming(true)} /> : null}
           <IconButton styles={styles} showLabel icon="UserPlus" label={t("action.assign")} onPress={() => setAssigning(true)} />
         </View>
         <Problem styles={styles} text={carryOn.error ? problem(carryOn.error) : null} />
@@ -177,6 +192,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         </View>
       </ScrollView>
       {acting ? <ActionModal styles={styles} server={server} ticket={ticket} action={acting} work={work} canTell={sessions.length > 0 && ticket.assignee?.id === me.id} onClose={() => setActing(null)} onDone={changed} /> : null}
+      {confirming ? <ConfirmModal styles={styles} server={server} ticket={ticket} onClose={() => setConfirming(false)} onDone={changed} /> : null}
       {assigning ? <AssignModal styles={styles} server={server} ticket={ticket} me={me} onClose={() => setAssigning(false)} onDone={changed} /> : null}
       {starting && localPath ? (
         <StartModal
@@ -217,6 +233,8 @@ function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
         return t("event.status", { old: word("status", event.old ?? ""), new: word("status", event.new ?? "") });
       case "comment":
         return t("event.comment");
+      case "confirmed":
+        return t("event.confirmed", { version: event.new ?? "" });
       default:
         return event.kind;
     }

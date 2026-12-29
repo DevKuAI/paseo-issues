@@ -12,11 +12,13 @@ export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
 export const TICKET_LABEL = "paseo-issues.ticket";
+/** The label with a mark of the text it was started on, see `textMark`. */
+export const TEXT_LABEL = "paseo-issues.text";
 
 /** The key of a ticket project's folder in the settings: two servers may each have a project "shop". */
 export const pathKey = (server: string, project: string): string => `${server}#${project}`;
@@ -33,6 +35,8 @@ export const project = z.object({
   name: z.string(),
   repo_url: z.string().nullable(),
   default_branch: z.string(),
+  /** Whether a new feature waits for the client to agree to it. */
+  needs_confirmation: z.boolean().default(false),
 });
 export type Project = z.infer<typeof project>;
 
@@ -66,6 +70,8 @@ export const ticket = z.object({
   external_id: z.string().nullable(),
   external_url: z.string().nullable(),
   submitter: z.string().nullable(),
+  /** The client agreed to the title and content as they are. */
+  confirmation: z.object({ by: z.string(), at: z.string(), version: z.number(), evidence: z.string().nullable() }).nullable().default(null),
   /** Minutes in work up to now, null before anyone started. */
   worked_minutes: z.number().nullable().default(null),
   closed_at: z.string().nullable().default(null),
@@ -74,6 +80,17 @@ export const ticket = z.object({
   events: z.array(event).optional(),
 });
 export type Ticket = z.infer<typeof ticket>;
+
+/** A feature not begun that the client has not agreed to, in a project that asks for it: the server lets nobody start on it. */
+export const unconfirmed = ({ type, status, project, confirmation }: Pick<Ticket, "type" | "status" | "project" | "confirmation">): boolean =>
+  type === "feature" && project.needs_confirmation && !confirmation && ["triage", "ready", "needs_info"].includes(status);
+
+/** A text regardless of how its lines end, as the server compares them. */
+export const plain = (text: string): string => text.replace(/\r\n?/g, "\n").trim();
+
+/** Who agreed for the client, when, and where that can be checked. */
+const confirmed = z.object({ by: z.string().min(1).max(255), at: z.string(), evidence: z.string().min(1).max(2000) });
+export type Confirmed = z.infer<typeof confirmed>;
 
 export const me = z.object({ id: z.number(), name: z.string(), role: z.string() });
 export type Me = z.infer<typeof me>;
@@ -208,6 +225,7 @@ export const createTicket = defineRpc({
     priority: z.enum(PRIORITIES),
     title: z.string().min(1).max(255),
     content: z.string().min(1).max(50_000),
+    confirmation: confirmed.nullable(),
     /** The session the text came from, whose draft is then done with. */
     agentId: z.string().nullable(),
   }),
@@ -264,6 +282,13 @@ export const startTicket = defineRpc({
     instructions: z.string(),
   }),
   output: z.object({ agentId: z.string() }),
+});
+
+export const confirmTicket = defineRpc({
+  name: "tickets.confirm",
+  /** The text replaces the ticket's when it is another. The version is the one after what the user saw. */
+  input: which.extend({ version: z.number(), confirmation: confirmed, title: z.string().min(1).max(255), content: z.string().min(1).max(50_000) }),
+  output: z.object({}),
 });
 
 export const listProjects = defineRpc({

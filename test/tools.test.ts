@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { TICKET_LABEL } from "../shared/contracts";
+import { TEXT_LABEL, TICKET_LABEL } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
 const url = "http://127.0.0.1:8000";
@@ -9,10 +9,11 @@ let stored = ticket({});
 /** What a call did, in turn. */
 let order: string[];
 let refused: boolean;
+let marked: Record<string, string>;
 vi.mock("../server/connection", async (original) => ({ ...(await original<object>()), requireConnection: async () => ({ url: connected, token: "t" }) }));
 
 beforeEach(() => {
-  [order, refused] = [[], false];
+  [order, refused, marked] = [[], false, {}];
   stored = ticket({ id: 12, status: "working", assignee: ann });
 });
 afterEach(() => {
@@ -36,7 +37,7 @@ async function call(name: string, input: object) {
     }
     return Response.json(stored);
   });
-  const tool = ticketTools({ [TICKET_LABEL]: `${url}#12` }).find((item) => item.name === name);
+  const tool = ticketTools({ [TICKET_LABEL]: `${url}#12`, ...marked }).find((item) => item.name === name);
   if (!tool) throw new Error(`no tool ${name}`);
   await tool.execute(input as never, { agent: { id: "a", provider: "claude", cwd: "/" }, paseo: { agents: { ref: () => ({ setMetadata }) } } } as never);
   return sent;
@@ -75,6 +76,17 @@ test("a session whose ticket was handed over can read it, and no more, even an a
     await expect(call("ticket_submit", { summary: "x", verification: "y" })).rejects.toThrow("no longer being worked on");
     expect(await call("ticket_read", {})).toEqual([]);
   }
+});
+
+test("a session started on a text that the client has since replaced cannot hand it in", async () => {
+  const { textMark } = await import("../server/sessions");
+  marked = { [TEXT_LABEL]: textMark(stored) };
+  // Its user has started another session on the new text, so the ticket is in work and still theirs.
+  stored = { ...stored, content: "by province", confirmation: { by: "Boss", at: "2026-12-29T00:00:00Z", version: 2, evidence: null } };
+  await expect(call("ticket_submit", { summary: "x", verification: "y" })).rejects.toThrow("agreed to another text");
+  await expect(call("ticket_comment", { body: "x" })).rejects.toThrow("agreed to another text");
+  marked = { [TEXT_LABEL]: textMark(stored) };
+  expect(await call("ticket_submit", { summary: "x", verification: "y" })).toHaveLength(1);
 });
 
 test("after connecting to another server the session's ticket is out of reach", async () => {

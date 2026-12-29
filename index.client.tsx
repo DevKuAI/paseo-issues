@@ -1,7 +1,7 @@
 import { type PluginAgentCommandContext, type PluginClientContext, type PluginComposerPillItemProps, type PluginScreenProps, useAgent } from "@getpaseo/plugin/client";
 import { ComposerPill } from "@getpaseo/plugin/client/ui";
 import { messages, useWords } from "./client/messages";
-import { give } from "./client/new-ticket";
+import { give } from "./client/drafts";
 import { SettingsScreen } from "./client/settings-screen";
 import { TicketsSidebar } from "./client/sidebar";
 import { TicketsScreen } from "./client/tickets-screen";

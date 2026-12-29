@@ -13,6 +13,8 @@ export function forget(prefix: string): void {
   for (const key of [...kept.keys()]) if (key.startsWith(prefix)) kept.delete(key);
 }
 
+export const peek = (key: string): unknown => kept.get(key);
+
 /** Reads a value once. */
 export function take(key: string): unknown {
   const value = kept.get(key);
@@ -23,15 +25,18 @@ export function take(key: string): unknown {
 /** `useState` whose value is still there when the screen or dialog opens again. */
 export function useKept<Value>(key: string, initial: Value): [Value, (next: Value | ((now: Value) => Value)) => void] {
   const read = () => (kept.has(key) ? (kept.get(key) as Value) : initial);
-  const [value, setValue] = useState(read);
+  const [state, setState] = useState(() => ({ key, value: read() }));
+  // Under another key it is another value.
+  const current = state.key === key ? state : { key, value: read() };
+  if (current !== state) setState(current);
   const change = useCallback(
     (next: Value | ((now: Value) => Value)) => {
       const now = typeof next === "function" ? (next as (now: Value) => Value)(read()) : next;
       kept.set(key, now);
-      setValue(() => now);
+      setState({ key, value: now });
     },
     // `read` is the same for the same key, but for an `initial` that only matters before the first change.
     [key],
   );
-  return [value, change];
+  return [current.value, change];
 }

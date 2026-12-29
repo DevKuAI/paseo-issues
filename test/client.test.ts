@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 import { actionsFor, canStart } from "../client/actions";
-import { forget, keep, take } from "../client/kept";
+import { give, openDraft } from "../client/drafts";
+import { forget, keep, peek, take } from "../client/kept";
 import { answer } from "../client/messages";
-import { demote, shortTime } from "../client/text";
-import { started } from "./fixtures";
+import { demote, readTime, shortTime, writeTime } from "../client/text";
+import { started, ticket } from "./fixtures";
 import en from "../client/locales/en.json";
 import zhCN from "../client/locales/zh-CN.json";
-import { ERROR_CODES, STATUSES, inScope, isWorkOf } from "../shared/contracts";
+import { ERROR_CODES, STATUSES, inScope, isWorkOf, unconfirmed } from "../shared/contracts";
 
 const keys = (value: object, path = ""): string[] =>
   Object.entries(value).flatMap(([key, inner]) => (typeof inner === "string" ? [`${path}${key}`] : keys(inner as object, `${path}${key}.`)));
@@ -58,6 +59,26 @@ test("a draft is forgotten with all its parts, and no other", () => {
   expect([take("new:own:title"), take("new:own:content"), take("new:agent:title"), take("new:agent:title")]).toEqual([undefined, undefined, "C", undefined]);
 });
 
+test("a text given with /ticket opens in its own form, and no draft is lost to it", () => {
+  const [a, b] = ["https://a.example.com", "https://b.example.com"];
+  const [first, second] = [give("First\nmore", "/shop"), give("Second", null)];
+  keep(`${openDraft(b, {})}title`, "Begun on B");
+  expect(openDraft(a, {})).not.toBe(openDraft(b, {}));
+
+  // Another form takes neither, and the draft on B stays beside what is given there.
+  expect(peek(`${openDraft(a, {})}title`)).toBeUndefined();
+  const beside = openDraft(b, { given: first });
+  expect([peek(`${beside}title`), peek(`${beside}content`), peek(`${beside}path`)]).toEqual(["First", "more", "/shop"]);
+  expect(openDraft(b, { given: first })).toBe(beside); // the same form again
+  expect(peek(`${openDraft(b, {})}title`)).toBe("Begun on B");
+
+  // With none begun it is the user's own: closed by mistake, the next form still has it.
+  expect(openDraft(a, { given: second })).toBe(openDraft(a, {}));
+  expect(peek(`${openDraft(a, {})}title`)).toBe("Second");
+  expect(openDraft(a, { given: give("", null) })).toBe(openDraft(a, {}));
+  expect(openDraft(a, { agentId: "x" })).not.toBe(openDraft(b, { agentId: "x" }));
+});
+
 test("headings of a ticket stay below those of the page, and code is left alone", () => {
   expect(demote("# One\n\n##### Five\n#tag\n```sh\n# a comment\n```\n## Two")).toBe("##### One\n\n##### Five\n#tag\n```sh\n# a comment\n```\n##### Two");
 });
@@ -67,6 +88,22 @@ test("a time says its year only when it is not this one", () => {
   expect(shortTime("2027-01-01T09:05:00", "zh-CN", now)).toBe("1月1日 09:05");
   expect(shortTime("2026-12-29T09:05:00", "zh-CN", now)).toBe("2026年12月29日 09:05");
   expect(shortTime("2026-12-29T09:05:00", "en", now)).toContain("2026");
+});
+
+test("only a feature of a project that asks for it waits for the client", () => {
+  const project = { ...ticket({}).project, needs_confirmation: true };
+  expect(unconfirmed(ticket({ type: "feature", project }))).toBe(true);
+  expect(unconfirmed(ticket({ type: "feature" }))).toBe(false);
+  expect(unconfirmed(ticket({ type: "bug", project }))).toBe(false);
+  expect(unconfirmed(ticket({ type: "feature", status: "accepted", project }))).toBe(false); // from before the project asked
+  expect(unconfirmed(ticket({ type: "feature", project, confirmation: { by: "Boss", at: "2026-12-29T00:00:00Z", version: 1, evidence: null } }))).toBe(false);
+});
+
+test("a typed time is read back, and a day that does not exist is none", () => {
+  const time = new Date(2026, 0, 31, 9, 5);
+  expect(readTime(writeTime(time))).toEqual(time);
+  expect(readTime("2026-1-31")).toEqual(new Date(2026, 0, 31));
+  for (const wrong of ["", "yesterday", "2026-02-30 10:00", "2026-01-31 25:00", "2026-01-31 9", "0099-01-01"]) expect(readTime(wrong)).toBeNull();
 });
 
 /** An error as the app gets it from a handler of the daemon. */

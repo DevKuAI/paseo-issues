@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import { type Choice, type Session, TICKET_LABEL } from "../shared/contracts";
+import { type Choice, type Session, TEXT_LABEL, TICKET_LABEL, type Ticket, plain } from "../shared/contracts";
 import { fail } from "./connection";
 
 export type Paseo = PluginHandlerContext["paseo"];
@@ -15,16 +16,26 @@ export function ticketOf(labels: Readonly<Record<string, string>> | undefined, u
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+/** Short for a ticket's title and content, however their lines end. */
+export const textMark = ({ title, content }: Pick<Ticket, "title" | "content">): string =>
+  createHash("sha256").update(JSON.stringify([plain(title), plain(content)])).digest("hex").slice(0, 16);
+
+/** Whether the client has agreed to another text since a session was started. One from before sessions were marked passes. */
+export const outdated = (labels: Readonly<Record<string, string>> | undefined, ticket: Ticket): boolean => {
+  const mark = labels?.[TEXT_LABEL];
+  return Boolean(mark && ticket.confirmation && mark !== textMark(ticket));
+};
+
 /** When an agent last submitted its ticket, in its metadata: of several on one ticket, that one's work is reviewed. */
 export const SUBMITTED = "paseo-issues.submitted";
 
 /** A ticket's agents, the one that started or submitted last first. */
-export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string; workspaceId: string | null })[]> {
+export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string; workspaceId: string | null; labels: Record<string, string> })[]> {
   const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: labelOf(url, id) } } });
   return entries
     .map(({ agent }) => agent)
     .sort((a, b) => lastOf(b).localeCompare(lastOf(a)))
-    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd, workspaceId: agent.workspaceId ?? null }));
+    .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd, workspaceId: agent.workspaceId ?? null, labels: agent.labels }));
 }
 
 const lastOf = ({ createdAt, metadata }: { createdAt: string; metadata?: Record<string, unknown> }): string => {

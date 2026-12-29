@@ -51,7 +51,8 @@
     "assigned": "分配给 {{name}}",
     "unassigned": "放回待领取",
     "status": "{{old}} → {{new}}",
-    "comment": "评论"
+    "comment": "评论",
+    "confirmed": "登记了甲方确认（第 {{version}} 版）"
   },
   "visibleOutside": "提交人可见",
   "sessions": "本机会话",
@@ -152,6 +153,7 @@
     "base_diverged": "项目默认分支在本机和 origin 上各有新提交。请先合并，或改为在项目目录里开始。",
     "no_work_branch": "origin 上找不到交接时的分支。请让同事推送，或不接着已有工作开始。",
     "no_session": "本机没有这张工单的会话。请刷新，或重新交给 AI 处理。",
+    "outdated_session": "甲方确认了新的内容，原会话做的是旧内容。请另开会话。",
     "agent_busy": "会话还在运行，请等它结束。",
     "work_changed": "本机的改动在此期间有变化，请重新确认后再操作。",
     "not_on_base": "项目目录现在不在默认分支上。请先切换过去，再合并。",
@@ -280,7 +282,30 @@
     "commented": "已评论 #{{id}}",
     "assigned": "#{{id}} 已分配给 {{name}}",
     "unassigned": "#{{id}} 已放回待领取",
-    "created": "已新建 #{{id}}"
+    "created": "已新建 #{{id}}",
+    "confirmed": "已登记 #{{id}} 的甲方确认"
+  },
+  "confirm": {
+    "title": "甲方确认 · #{{id}}",
+    "record": "登记甲方确认",
+    "again": "更换方案",
+    "short": "待甲方确认",
+    "waits": "这是新需求，甲方确认方案后才能开始。",
+    "needed": "这个项目的新需求要先经甲方确认。请写明谁、什么时候确认了上面的内容。",
+    "done": "甲方已确认：{{name}} · {{time}} · 第 {{version}} 版",
+    "open": "查看依据",
+    "by": "甲方确认人",
+    "at": "确认时间",
+    "evidence": "确认依据",
+    "evidenceHint": "例如聊天记录或会议纪要的链接。",
+    "needBy": "请填写甲方确认人。",
+    "needAt": "请按 2026-01-31 09:30 的格式填写。",
+    "late": "确认时间不能晚于现在。",
+    "needEvidence": "请填写确认依据。",
+    "contentHint": "和甲方确认的内容不同时，在这里改成确认过的内容。",
+    "outdated": "写这些内容之后，工单有了甲方确认的第 {{version}} 版。请核对内容和依据后再登记，或换成工单现在的内容重新填。",
+    "useCurrent": "换成现在的内容",
+    "stops": "内容有改动，工单会停下来，回到「待处理」。"
   },
   "welcome": {
     "title": "连接工单系统",

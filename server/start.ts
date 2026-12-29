@@ -1,13 +1,13 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
-import { type Me, type Preferences, TICKET_LABEL, type Ticket, type startTicket } from "../shared/contracts";
+import { type Me, type Preferences, TEXT_LABEL, TICKET_LABEL, type Ticket, type startTicket } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { type Base, findBase, findHandover, freeBranch, headOf } from "./git";
 import { localPath } from "./projects";
 import { firstMessage } from "./prompt";
-import { type Paseo, labelOf, launchConfig } from "./sessions";
+import { type Paseo, labelOf, launchConfig, textMark } from "./sessions";
 
 type Started = { agentId: string };
 type Input = RpcInput<typeof startTicket>;
@@ -62,7 +62,7 @@ async function run(input: Input, key: string, connection: Connection, paseo: Pas
     title: `#${ticket.id} ${ticket.title}`,
     prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree, carriedOn }),
     config,
-    labels: { [TICKET_LABEL]: key },
+    labels: { [TICKET_LABEL]: key, [TEXT_LABEL]: textMark(ticket) },
     // A create that the client sends again after a reconnect does not make a second agent.
     idempotencyKey: `paseo-issues-${randomUUID()}`,
   };

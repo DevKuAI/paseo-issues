@@ -18,6 +18,7 @@ import {
   carryOnTicket,
   commentTicket,
   countTickets,
+  confirmTicket,
   createTicket,
   getConnection,
   getDraft,
@@ -140,6 +141,10 @@ export default function contribute(server: PluginServerContext) {
     const { id } = await ticketApi(connection).create(input);
     if (agentId) forgetDraft(connection, agentId);
     return { id };
+  });
+  server.handle(confirmTicket, async ({ server: url, id, version, confirmation, title, content }) => {
+    await ticketApi(await sameServer(url)).confirm(id, version, confirmation, title, content);
+    return {};
   });
   server.handle(writeDraft, async ({ agentId, language }, { paseo }) => {
     await draftFrom(paseo, await requireConnection(), agentId, language);

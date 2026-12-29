@@ -18,3 +18,16 @@ export function shortTime(iso: string, locale: string, now = new Date()): string
   const year = date.getFullYear() === now.getFullYear() ? {} : ({ year: "numeric" } as const);
   return new Intl.DateTimeFormat(locale, { ...year, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 }
+
+const two = (value: number) => String(value).padStart(2, "0");
+/** A time as the user types it, "2026-01-31 09:30", in the device's time zone. */
+export const writeTime = (date: Date): string => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+
+/** Reads a time that `writeTime` wrote, or a day alone; null when it is none, such as February 30. */
+export function readTime(text: string): Date | null {
+  const [, year, month, day, hour = "0", minute = "0"] = /^\s*(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2}))?\s*$/u.exec(text) ?? [];
+  if (!year) return null;
+  const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+  const same = date.getFullYear() === Number(year) && date.getMonth() === Number(month) - 1 && date.getDate() === Number(day) && date.getHours() === Number(hour) && date.getMinutes() === Number(minute);
+  return same ? date : null;
+}

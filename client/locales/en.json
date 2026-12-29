@@ -51,7 +51,8 @@
     "assigned": "assigned it to {{name}}",
     "unassigned": "unassigned it",
     "status": "{{old}} → {{new}}",
-    "comment": "commented"
+    "comment": "commented",
+    "confirmed": "recorded that the client agreed (version {{version}})"
   },
   "visibleOutside": "Visible to the reporter",
   "sessions": "Sessions on this host",
@@ -152,6 +153,7 @@
     "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder.",
     "no_work_branch": "The branch this ticket was handed over with is not on origin. Ask your colleague to push it, or start without it.",
     "no_session": "There is no session for this ticket on this host. Refresh, or start one.",
+    "outdated_session": "The client has agreed to another text since that session was started. Start another session.",
     "agent_busy": "The session is still running. Wait until it is done.",
     "work_changed": "The work on this host has changed since. Look at it again, then repeat the step.",
     "not_on_base": "The project's folder is not on its default branch. Switch to it, then merge again.",
@@ -285,7 +287,30 @@
     "commented": "Commented on #{{id}}",
     "assigned": "#{{id}} assigned to {{name}}",
     "unassigned": "#{{id}} is free to claim again",
-    "created": "#{{id}} created"
+    "created": "#{{id}} created",
+    "confirmed": "Recorded that the client agreed to #{{id}}"
+  },
+  "confirm": {
+    "title": "Client's agreement · #{{id}}",
+    "record": "Record the client's agreement",
+    "again": "Change what was agreed",
+    "short": "Not agreed",
+    "waits": "This is a new feature. It can be started once the client has agreed to it.",
+    "needed": "New features of this project need the client's agreement first. Say who agreed to the text above, and when.",
+    "done": "Agreed by {{name}} · {{time}} · version {{version}}",
+    "open": "See where",
+    "by": "Who agreed for the client",
+    "at": "When",
+    "evidence": "Where it can be checked",
+    "evidenceHint": "Such as a link to the chat or the minutes.",
+    "needBy": "Say who agreed.",
+    "needAt": "Write it like 2026-01-31 09:30.",
+    "late": "This cannot be later than now.",
+    "needEvidence": "Say where it can be checked.",
+    "contentHint": "If the client agreed to something else, change it to that here.",
+    "outdated": "Since you wrote this, version {{version}} was recorded. Check your text and where it was agreed before you record it, or start over from the ticket's text.",
+    "useCurrent": "Take the ticket's text",
+    "stops": "The text has changed, so the ticket stops and goes back to Ready."
   },
   "welcome": {
     "title": "Connect your ticket server",

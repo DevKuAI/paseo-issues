@@ -3,7 +3,7 @@ import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { changes, checkoutOf, compare, isSpare, isTicketBranch, mergeInto, pushBranch, sameRepository, stateOf } from "./git";
 import { returned } from "./prompt";
-import { type Paseo, sessionsOf } from "./sessions";
+import { type Paseo, outdated, sessionsOf } from "./sessions";
 
 /** Checks that a project runs before each push may take minutes. */
 const PUSH_BASE_MS = 15 * 60_000;
@@ -78,6 +78,7 @@ export async function carryOn(paseo: Paseo, connection: Connection, id: number):
   const [ticket, me, [newest]] = await Promise.all([api.ticket(id), api.me(), sessionsOf(paseo, connection.url, id)]);
   if (ticket.status !== "working" || ticket.assignee?.id !== me.id) return fail("not_startable");
   if (!newest) return fail("no_session");
+  if (outdated(newest.labels, ticket)) return fail("outdated_session");
   await paseo.agents.ref(newest.agentId).send(returned(ticket), { activeTurnBehavior: "queue" });
   return { agentId: newest.agentId };
 }
