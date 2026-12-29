@@ -29,5 +29,6 @@
     "vitest": "^5.1.2",
     "zod": "^4.4.3"
   },
-  "description": "Work on tickets of your team with agents: see them, start a session, hand the result in for review."
+  "description": "Work on tickets of your team with agents: see them, start a session, hand the result in for review.",
+  "license": "MIT"
 }
