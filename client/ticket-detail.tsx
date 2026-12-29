@@ -4,7 +4,7 @@ import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, SettingsSwitch, u
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, mayMove, mergeWork, moveTicket } from "../shared/contracts";
+import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, isWorkOf, mergeWork, moveTicket } from "../shared/contracts";
 import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { Button, IconButton, NoteInput, type Styles, shortTime } from "./kit";
@@ -22,7 +22,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const query = useQuery({ queryKey: [...QUERY_KEY, "ticket", server, id], queryFn: () => answer(() => load({ server, id })), refetchInterval: 30_000, retry: false });
   const queries = useQueryClient();
   const readWork = useRpc(getWork);
-  const withWork = Boolean(query.data?.value?.sessions.length && ["working", "review", "accepted", "done"].includes(query.data.value.ticket.status));
+  const withWork = Boolean(query.data?.value?.sessions.length && isWorkOf(query.data.value.ticket, query.data.value.me) && ["working", "review", "accepted", "done"].includes(query.data.value.ticket.status));
   const found = useQuery({
     queryKey: [...QUERY_KEY, "work", server, id],
     queryFn: () => readWork({ server, id }),
@@ -78,7 +78,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   }
 
   const { ticket, me, localPath, sessions } = query.data.value;
-  const actions = actionsFor(ticket, me);
+  const actions = actionsFor(ticket);
   const startable = canStart(ticket, me);
   const minutes = ticket.closed_at ? (Date.parse(ticket.closed_at) - Date.parse(ticket.created_at)) / 60_000 : null;
   const times = [ticket.worked_minutes === null ? null : t("times.worked", { time: time(ticket.worked_minutes) }), minutes === null ? null : t("times.total", { time: time(minutes) })];
@@ -117,7 +117,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
               onPress={() => setActing(action)}
             />
           ))}
-          {mayMove(ticket, me) ? <Button styles={styles} label={t("action.assign")} onPress={() => setAssigning(true)} /> : null}
+          <Button styles={styles} label={t("action.assign")} onPress={() => setAssigning(true)} />
         </View>
         {startable && !localPath ? (
           <View style={styles.row}>

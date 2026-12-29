@@ -24,6 +24,7 @@ import {
   getTicket,
   getWork,
   inScope,
+  isWorkOf,
   listChoices,
   listProjects,
   listTickets,
@@ -112,11 +113,12 @@ export default function contribute(server: PluginServerContext) {
     return {};
   });
 
-  /** A ticket with the project's folder on this host, for what is done there. */
+  /** A ticket with the project's folder on this host, for what is done there: none when the work is someone else's, on their computer. */
   const local = async ({ server: url, id }: { server: string; id: number }, paseo: Paseo) => {
     const connection = await sameServer(url);
-    const [ticket, { projects }, { projectPaths }] = await Promise.all([ticketApi(connection).ticket(id), paseo.projects.list(), current()]);
-    return [paseo, connection, ticket, localPath(url, ticket.project, projectPaths, projects)] as const;
+    const client = ticketApi(connection);
+    const [ticket, me, { projects }, { projectPaths }] = await Promise.all([client.ticket(id), client.me(), paseo.projects.list(), current()]);
+    return [paseo, connection, ticket, isWorkOf(ticket, me) ? localPath(url, ticket.project, projectPaths, projects) : null] as const;
   };
   server.handle(getWork, async (input, { paseo }) => ({ work: await resultOf(...(await local(input, paseo))) }));
   server.handle(mergeWork, async (input, { paseo }) => {

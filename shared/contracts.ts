@@ -12,7 +12,7 @@ export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_yours", "push_running"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
@@ -76,9 +76,6 @@ export type Ticket = z.infer<typeof ticket>;
 export const me = z.object({ id: z.number(), name: z.string(), role: z.string() });
 export type Me = z.infer<typeof me>;
 
-/** Someone else's ticket is theirs to move and to pass on, or an admin's. The server has the last word. */
-export const mayMove = (ticket: Pick<Ticket, "assignee">, user: Pick<Me, "id" | "role">): boolean => user.role === "admin" || !ticket.assignee || ticket.assignee.id === user.id;
-
 export const getConnection = defineRpc({
   name: "connection.get",
   input: z.object({}),
@@ -100,6 +97,14 @@ export const listTickets = defineRpc({
   /** What the user may see, the last changed first. */
   output: z.object({ server: z.string(), me, tickets: z.array(ticket), truncated: z.boolean() }),
 });
+
+/**
+ * Whether the work on a ticket is the user's: they were the last to start on it. Only its assignee starts
+ * on a ticket, so once someone else did, what the user's sessions left is from before, whoever has the
+ * ticket now.
+ */
+export const isWorkOf = (ticket: Pick<Ticket, "events">, user: Pick<Me, "id">): boolean =>
+  ticket.events?.findLast(({ kind, old, new: to }) => kind === "status" && old === "ready" && to === "working")?.user?.id === user.id;
 
 /** Whose tickets to show: the user's, those that nobody has and someone should take, or all the user may see. */
 export const SCOPES = ["mine", "free", "all"] as const;

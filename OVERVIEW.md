@@ -8,7 +8,7 @@ Ticket projects are matched to the projects on your host by their Git address, w
 
 ## What you can do
 
-- See your tickets, those that nobody has taken, or all that you may see, ended ones too. Search them, filter by status and project, and assign from the list. A card in the sidebar counts the unclaimed ones and yours by status; it can be turned off.
+- See your tickets, those that nobody has taken, or all that you may see, ended ones too. Search them, filter by status and project, and assign from the list. Whatever you may see you may also move and assign, whoever has it; to start work on a colleague's ticket, assign it to yourself first. A card in the sidebar counts the unclaimed ones and yours by status; it can be turned off.
 - See in the list which sessions are running or need you, and talk to a session without leaving its ticket.
 - Create a ticket, or type `/ticket` in a session to have the agent turn the conversation into one, or `/ticket` and a text to start with that. You check the text before it is sent.
 - Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back. When you send it back, your reason can go straight to its session, which then makes the changes.
@@ -18,7 +18,7 @@ Ticket projects are matched to the projects on your host by their Git address, w
 - See how long a ticket was in work, and how long it took from report to close.
 - Start an agent with one of your agent profiles or models, in a new worktree or in the project folder. A worktree starts from the newest state of the project's default branch, including commits you have not pushed, or for a ticket that was handed over with work from the branch your colleague pushed. Starting takes the ticket, so two people do not work on the same one.
 - Assign a ticket to a colleague. The session can write the handover note, and with your consent the plugin pushes the ticket's branch to origin, so that they can carry on from there. A handover never pushes the project's own branch, and nothing is pushed by force.
-- Get a notification when someone gives you a ticket or moves one of your open tickets. The plugin looks once a minute.
+- Get a notification when someone gives you a ticket, moves or ends one of yours, or takes it away. The plugin looks once a minute.
 - Open a ticket's sessions from the ticket, and the ticket from a session.
 
 ## What agents can do

@@ -1,5 +1,5 @@
 import type { RpcInput } from "@getpaseo/plugin";
-import { type Work, type assignTicket, mayMove } from "../shared/contracts";
+import { type Ticket, type Work, type assignTicket, isWorkOf } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
@@ -12,34 +12,38 @@ const ASK = [
   "Do not change any files and do not use the ticket_ tools. Answer with the note alone, in the language of the ticket.",
 ].join("\n");
 
-/** The work on a ticket that is on this host: where its newest session stands. null when there is none in Git. */
-async function workOf(paseo: Paseo, connection: Connection, id: number, defaultBranch: string): Promise<Work | null> {
-  const [newest] = await sessionsOf(paseo, connection.url, id);
-  const state = newest ? await stateOf(newest.cwd) : null;
+/** The session to hand over from, when the work on the ticket is the user's. */
+async function sessionFor(paseo: Paseo, connection: Connection, ticket: Ticket) {
+  return isWorkOf(ticket, await ticketApi(connection).me()) ? (await sessionsOf(paseo, connection.url, ticket.id))[0] : undefined;
+}
+
+/** The work on a ticket that is on this host: where that session stands. null when there is none in Git. */
+async function workOf(session: { cwd: string } | undefined, { id, project }: Ticket): Promise<Work | null> {
+  const state = session ? await stateOf(session.cwd) : null;
   // Only a branch made for this ticket is offered: another one, or the project's own, is not ours to push.
-  return state && isTicketBranch(state.branch, id) && state.branch !== defaultBranch ? state : null;
+  return state && isTicketBranch(state.branch, id) && state.branch !== project.default_branch ? state : null;
 }
 
 export async function prepare(paseo: Paseo, connection: Connection, id: number) {
-  const { project } = await ticketApi(connection).ticket(id);
-  const [people, work, [newest]] = await Promise.all([ticketApi(connection).members(project.id), workOf(paseo, connection, id, project.default_branch), sessionsOf(paseo, connection.url, id)]);
-  return { people, work, canWrite: Boolean(newest), draft: draftOf(labelOf(connection.url, id)) };
+  const api = ticketApi(connection);
+  const ticket = await api.ticket(id);
+  const [people, session] = await Promise.all([api.members(ticket.project.id), sessionFor(paseo, connection, ticket)]);
+  return { people, work: await workOf(session, ticket), canWrite: Boolean(session), draft: draftOf(labelOf(connection.url, id)) };
 }
 
 /** Asks the ticket's newest session for a handover note, and returns while it writes. */
 export async function askForNote(paseo: Paseo, connection: Connection, id: number): Promise<void> {
-  const [newest] = await sessionsOf(paseo, connection.url, id);
-  if (!newest) return fail("no_session");
-  ask(paseo, newest, labelOf(connection.url, id), ASK);
+  const session = await sessionFor(paseo, connection, await ticketApi(connection).ticket(id));
+  if (!session) return fail("no_session");
+  ask(paseo, session, labelOf(connection.url, id), ASK);
 }
 
 /** Gives a ticket to someone. The branch goes to origin first: once the colleague hears of it, it has to be there. */
 export async function assign(input: RpcInput<typeof assignTicket>, paseo: Paseo, connection: Connection): Promise<void> {
   const api = ticketApi(connection);
   if (input.push) {
-    const [ticket, me] = await Promise.all([api.ticket(input.id), api.me()]);
-    if (!mayMove(ticket, me)) return fail("not_yours");
-    const work = await workOf(paseo, connection, input.id, ticket.project.default_branch);
+    const ticket = await api.ticket(input.id);
+    const work = await workOf(await sessionFor(paseo, connection, ticket), ticket);
     // What the user agreed to push is what is there now, or they have to look again.
     if (!work || work.branch !== input.push.branch || work.head !== input.push.head || work.uncommitted > 0) return fail("work_changed");
     await pushBranch(work.path, work.branch, work.head);

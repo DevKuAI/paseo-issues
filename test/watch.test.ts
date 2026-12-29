@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { Refusal } from "../server/api";
 import { type News, type Seen, look, readSeen } from "../server/watch";
 import type { Ticket, TicketEvent } from "../shared/contracts";
 import { ticket } from "./fixtures";
@@ -14,11 +15,13 @@ const step = (minute: number, by: { id: number; name: string }, kind = "assigned
 const mine = (id: number, ...events: TicketEvent[]): Ticket => ticket({ id, assignee: me, events, updated_at: events.at(-1)?.created_at });
 
 /** One look at these tickets; says which news went out, as "id:event". */
-async function see(tickets: Ticket[], before: Seen | null, options: { account?: string; answer?: (news: News) => boolean; detail?: Ticket; unreadable?: number; current?: boolean } = {}) {
+async function see(tickets: Ticket[], before: Seen | null, options: { account?: string; answer?: (news: News) => boolean; detail?: Ticket; unreadable?: number; reason?: Error; truncated?: boolean; current?: boolean } = {}) {
   const told: string[] = [];
-  const api = { tickets: async () => ({ tickets, truncated: false }), ticket: async (id: number) => {
-    if (id === options.unreadable) throw new Error("unreachable");
-    return options.detail ?? (tickets.find((item) => item.id === id) as Ticket);
+  const api = { tickets: async () => ({ tickets, truncated: options.truncated ?? false }), ticket: async (id: number) => {
+    if (id === options.unreadable) throw options.reason ?? new Error("unreachable");
+    const found = options.detail ?? tickets.find((item) => item.id === id);
+    if (!found) throw new Refusal("not found", 404);
+    return found;
   } };
   const tell = async (news: News) => {
     if (options.answer && !options.answer(news)) return false;
@@ -55,6 +58,45 @@ test("passed on and given back between two looks, it is news", async () => {
 test("a ticket that has gone to someone else meanwhile is not told", async () => {
   const { now } = await see([], null);
   expect((await see([mine(1, step(1, ben))], now, { detail: { ...mine(1, step(1, ben)), assignee: ben } })).told).toEqual([]);
+});
+
+/** A step that passes a ticket from one to another. */
+const pass = (minute: number, by: typeof ben, from: typeof ben, to: typeof ben): TicketEvent => ({ ...step(minute, by), old: from.name, new: to.name });
+const cy = { id: 9, name: "Cy" };
+
+test("a ticket that others took away or ended is told once, what the user did is not", async () => {
+  const { now } = await see([mine(1, step(1, ben)), mine(2, step(1, ben))], null);
+  const rest = [mine(2, step(1, ben))];
+  const taken = { ...mine(1, step(1, ben), pass(4, ben, me, ben), step(5, ben, "status"), pass(6, cy, ben, cy)), assignee: cy };
+  const after = await see(rest, now, { detail: taken });
+  expect(after.told).toEqual(["1:4"]); // that it went, not what others made of it
+  expect((await see(rest, after.now, { detail: taken })).told).toEqual([]);
+  // The user gave it to Ben, who gave it on.
+  expect((await see(rest, now, { detail: { ...mine(1, step(1, ben), pass(4, me, me, ben), pass(5, ben, ben, cy)), assignee: cy } })).told).toEqual([]);
+
+  expect((await see([], after.now, { detail: { ...mine(2, step(1, ben), step(6, ben, "status")), status: "done" } })).told).toEqual(["2:6"]);
+});
+
+test("a missing ticket is kept until it is known what became of it", async () => {
+  const { now } = await see([mine(1, step(1, ben))], null);
+  const taken = { ...mine(1, step(1, ben), pass(4, ben, me, ben)), assignee: ben };
+  for (const reason of [new Error("unreachable"), new Refusal("busy", 503), new Refusal("slow down", 429)]) {
+    const away = await see([], now, { unreadable: 1, reason });
+    expect((await see([], away.now, { detail: taken })).told).toEqual(["1:4"]);
+  }
+  const limited = await see([], now, { detail: taken, answer: () => false });
+  expect((await see([], limited.now, { detail: taken })).told).toEqual(["1:4"]);
+  const cut = await see([], now, { truncated: true });
+  expect((await see([], cut.now, { detail: taken })).told).toEqual(["1:4"]);
+  expect((await see([], now, { unreadable: 1, reason: new Refusal("not found", 404) })).now.tickets).toEqual({});
+});
+
+test("a ticket that came back while the list was read is told once", async () => {
+  const { now } = await see([mine(1, step(1, ben))], null);
+  const back = mine(1, step(1, ben), pass(2, ben, me, ben), pass(3, ben, ben, me));
+  const first = await see([], now, { detail: back });
+  expect(first.told).toEqual(["1:3"]);
+  expect((await see([back], first.now)).told).toEqual([]);
 });
 
 test("what could not be told is tried again, and only that", async () => {

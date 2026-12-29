@@ -1,4 +1,4 @@
-import { type Agreed, type Push, type Result, type Ticket, mayMove } from "../shared/contracts";
+import type { Agreed, Push, Result, Ticket } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { changes, checkoutOf, compare, isSpare, isTicketBranch, mergeInto, pushBranch, sameRepository, stateOf } from "./git";
@@ -37,10 +37,10 @@ async function seen(paseo: Paseo, connection: Connection, ticket: Ticket, folder
   return same ? work : fail("work_changed");
 }
 
-/** Merges a ticket's work into the project's branch in the project's folder, for who may accept it. Nothing leaves this host. */
+/** Merges a ticket's work into the project's branch in the project's folder. Nothing leaves this host. */
 export async function merge(paseo: Paseo, connection: Connection, ticket: Ticket, folder: string | null, agreed: Agreed): Promise<void> {
   // Asked before anything changes here: the server would refuse to accept it only afterwards.
-  if (ticket.status !== "review" || !mayMove(ticket, await ticketApi(connection).me())) return fail("not_yours");
+  if (ticket.status !== "review") return fail("not_in_review");
   const work = await seen(paseo, connection, ticket, folder, agreed);
   if (!work.result.merged) await mergeInto(work.folder, agreed.base, agreed.head, agreed.branch);
 }

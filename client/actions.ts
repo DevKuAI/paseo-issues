@@ -1,4 +1,4 @@
-import { type Me, type Status, type Ticket, mayMove } from "../shared/contracts";
+import { type Me, type Status, type Ticket } from "../shared/contracts";
 
 export type Action = {
   name: "accept" | "submit" | "approve" | "close" | "done" | "return" | "release" | "reopen" | "needs_info" | "reject" | "comment";
@@ -34,7 +34,5 @@ const MOVES: Record<Status, readonly Action[]> = {
 export const canStart = (ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id">): boolean =>
   ticket.assignee?.id === me.id ? ticket.status === "ready" || ticket.status === "working" : !ticket.assignee && ticket.status === "ready";
 
-/** What the user may do with a ticket besides passing it on. Anyone may comment. */
-export function actionsFor(ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id" | "role">): readonly Action[] {
-  return [...(mayMove(ticket, me) ? (MOVES[ticket.status as Status] ?? []) : []), COMMENT];
-}
+/** What may be done with a ticket besides passing it on, by whoever sees it. */
+export const actionsFor = (ticket: Pick<Ticket, "status">): readonly Action[] => [...(MOVES[ticket.status as Status] ?? []), COMMENT];

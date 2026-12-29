@@ -153,7 +153,7 @@
     "not_on_base": "The project's folder is not on its default branch. Switch to it, then merge again.",
     "base_dirty": "The project's folder has uncommitted changes. Commit them or put them away with git stash, then merge again.",
     "merge_conflict": "The branch conflicts with the default branch. Nothing was changed. Send the ticket back and let the session merge the default branch into its own.",
-    "not_yours": "The ticket has been given to someone else or moved on since. Refresh and look again.",
+    "not_in_review": "The ticket is no longer waiting for review. Refresh and look again.",
     "push_running": "A push of this project is still running."
   },
   "agent": {

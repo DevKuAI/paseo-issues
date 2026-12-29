@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { type Me, OPEN, type Ticket, type TicketEvent } from "../shared/contracts";
-import { type TicketApi, ticketApi } from "./api";
+import { Refusal, type TicketApi, ticketApi } from "./api";
 import { changed } from "./changes";
 import { type Connection, DATA_DIR, readConnection } from "./connection";
 
@@ -16,12 +16,16 @@ export type Seen = z.infer<typeof seen>;
 export type News = { ticket: Ticket; event: TicketEvent };
 
 /**
- * What someone else did last to a ticket that is the user's: gave it to them, or moved it, since the
- * time given. A note among it is worth more than the bare last step.
+ * What someone else did last to a ticket that is the user's, or was at the time given: gave it to them,
+ * moved it, or took it away. A note among it is worth more than the bare last step.
  */
 export function newsOf(ticket: Ticket, me: Me, since: string | undefined): TicketEvent | null {
-  if (ticket.assignee?.id !== me.id) return null;
   const steps = (ticket.events ?? []).filter(({ kind, created_at }) => (kind === "assigned" || kind === "status") && (!since || Date.parse(created_at) > Date.parse(since)));
+  if (ticket.assignee?.id !== me.id) {
+    // What becomes of it in other hands is not the user's business any more, only that it went.
+    const taken = since ? steps.findLast(({ kind, old }) => kind === "assigned" && old === me.name) : undefined;
+    return taken && taken.user?.id !== me.id ? taken : null;
+  }
   const last = steps.at(-1);
   if (!last || last.user?.id === me.id) return null;
   return steps.findLast(({ body, user }) => body && user?.id === last.user?.id) ?? last;
@@ -33,7 +37,7 @@ export function newsOf(ticket: Ticket, me: Me, since: string | undefined): Ticke
  * not be told is tried again at the next look. `current` says whether to go on.
  */
 export async function look(api: Pick<TicketApi, "tickets" | "ticket">, account: string, me: Me, before: Seen | null, tell: (news: News) => Promise<boolean>, current: () => Promise<boolean>): Promise<Seen> {
-  const { tickets } = await api.tickets({ status: OPEN, assignee: "me" });
+  const { tickets, truncated } = await api.tickets({ status: OPEN, assignee: "me" });
   const known = before?.account === account ? before.tickets : null;
   const now: Seen = { account, tickets: {} };
   for (const { id, updated_at } of tickets) {
@@ -49,6 +53,22 @@ export async function look(api: Pick<TicketApi, "tickets" | "ticket">, account: 
     const done = ticket && (!event || (await tell({ ticket, event }).catch(() => false)));
     if (done) now.tickets[id] = ticket.updated_at;
     else if (since) now.tickets[id] = since;
+  }
+  // Those of the last look that are missing now: taken away, or ended.
+  const listed = new Set(tickets.map(({ id }) => String(id)));
+  for (const [id, since] of Object.entries(known ?? {}).filter(([id]) => !listed.has(id))) {
+    // Kept for the next look, unless all there is to tell of it was told or the user may not see it any more.
+    now.tickets[id] = since;
+    // With more tickets than were listed, it may just not have come up.
+    if (truncated) continue;
+    const ticket = await api.ticket(Number(id)).catch((error: unknown) => (error instanceof Refusal && error.status === 404 ? "hidden" : null));
+    if (!(await current())) return before ?? now;
+    if (ticket === null) continue;
+    const event = ticket === "hidden" ? null : newsOf(ticket, me, since);
+    if (ticket !== "hidden" && event && !(await tell({ ticket, event }).catch(() => false))) continue;
+    // It may have come back since the list was made.
+    if (ticket !== "hidden" && ticket.assignee?.id === me.id && OPEN.some((status) => status === ticket.status)) now.tickets[id] = ticket.updated_at;
+    else delete now.tickets[id];
   }
   return now;
 }

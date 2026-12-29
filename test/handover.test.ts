@@ -5,15 +5,16 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { askForNote, assign, prepare } from "../server/handover";
 import type { Paseo } from "../server/sessions";
-import type { Ticket } from "../shared/contracts";
-import { ticket } from "./fixtures";
+import { started, ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
 let origin: string;
 let cwd: string;
 let sent: { address: string; body: Record<string, unknown> }[];
 let id = 500;
-let given: Partial<Ticket>;
+const ann = { id: 7, name: "Ann" };
+/** Who started on the ticket last. */
+let starter: { id: number; name: string };
 /** The branch of the ticket at hand. */
 let work: string;
 
@@ -34,7 +35,7 @@ beforeEach(() => {
   id++;
   work = `ticket/${id}`;
   sent = [];
-  given = {};
+  starter = ann;
   const root = mkdtempSync(join(tmpdir(), "paseo-issues-handover-"));
   origin = join(root, "origin.git");
   cwd = join(root, "clone");
@@ -48,7 +49,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (address: string, init: { method: string; body?: string }) => {
     if (init.method === "POST") sent.push({ address, body: JSON.parse(init.body ?? "{}") });
     if (address.endsWith("/projects")) return Response.json({ data: [{ id: 1, members: [{ id: 8, name: "Ben" }] }, { id: 2, members: [{ id: 9, name: "Cy" }] }] });
-    return Response.json(address.endsWith("/me") ? { id: 7, name: "Ann", role: "member" } : ticket({ id, ...given }));
+    return Response.json(address.endsWith("/me") ? { id: 7, name: "Ann", role: "member" } : ticket({ id, events: [started(ann), started(starter, 2)] }));
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -72,7 +73,7 @@ test("no branch but the ticket's own is offered or pushed", async () => {
 
   // Not even when the project's own branch is named like it.
   vi.stubGlobal("fetch", async (address: string) =>
-    Response.json(address.endsWith("/projects") ? { data: [] } : address.endsWith("/me") ? { id: 7, name: "Ann", role: "member" } : ticket({ id, project: { ...ticket({}).project, default_branch: work } })),
+    Response.json(address.endsWith("/projects") ? { data: [] } : address.endsWith("/me") ? { id: 7, name: "Ann", role: "member" } : ticket({ id, events: [started(ann)], project: { ...ticket({}).project, default_branch: work } })),
   );
   git(cwd, "checkout", "-q", "-B", work);
   expect((await prepare(daemon(), connection, id)).work).toBeNull();
@@ -107,13 +108,20 @@ test("changed work, or a push that fails, leaves the ticket where it is", async 
   expect(sent).toHaveLength(0);
 });
 
-test("only the commits the user saw are pushed, and only for a ticket that is theirs to pass on", async () => {
+test("only the commits the user saw are pushed", async () => {
   const seen = input();
   git(cwd, "commit", "-q", "--allow-empty", "-m", "later");
   await expect(assign(seen, daemon(), connection)).rejects.toThrow("work_changed");
-  given = { assignee: { id: 8, name: "Ben" } };
-  await expect(assign(input(), daemon(), connection)).rejects.toThrow("not_yours");
   expect(() => git(origin, "rev-parse", "--verify", work)).toThrow();
+});
+
+test("once a colleague has started on it, what is left here is not handed over", async () => {
+  starter = { id: 8, name: "Ben" };
+  expect(await prepare(daemon(), connection, id)).toMatchObject({ work: null, canWrite: false, people: [{ id: 8, name: "Ben" }] });
+  await expect(askForNote(daemon(), connection, id)).rejects.toThrow("no_session");
+  await expect(assign(input(), daemon(), connection)).rejects.toThrow("work_changed");
+  await assign(input({ push: null }), daemon(), connection);
+  expect(sent.map(({ body }) => body)).toEqual([{ user_id: 8, note: "" }]);
 });
 
 test("the session writes the note while the user waits", async () => {

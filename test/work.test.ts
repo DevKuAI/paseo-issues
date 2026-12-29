@@ -181,11 +181,9 @@ test("what the user's Git does by habit does not change the outcome, nor does a 
   expect((await see()).merged).toBe(true);
 });
 
-test("only who may accept the ticket merges it, and only in review", async () => {
+test("only a ticket in review is merged", async () => {
   const work = await see();
-  for (const change of [{ status: "working" }, { assignee: { id: 8, name: "Ben" } }]) {
-    await expect(merge(daemon(), connection, { ...stored, ...change }, folder, work)).rejects.toThrow("not_yours");
-  }
+  await expect(merge(daemon(), connection, { ...stored, status: "working" }, folder, work)).rejects.toThrow("not_in_review");
   expect((await see()).merged).toBe(false);
 });
 

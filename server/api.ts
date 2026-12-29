@@ -14,6 +14,16 @@ const parse = (text: string): unknown => {
   }
 };
 
+/** The server answered, and said no. */
+export class Refusal extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** What the ticket server's API offers a person. Its refusals come through in the server's words. */
 export function ticketApi({ url, token }: Connection) {
   async function call<Schema extends z.ZodType>(schema: Schema, path: string, body?: unknown): Promise<z.output<Schema>> {
@@ -40,7 +50,7 @@ export function ticketApi({ url, token }: Connection) {
     if (response.status === 401) fail("bad_token");
     if (!response.ok) {
       const message = z.object({ message: z.string().min(1) }).safeParse(data);
-      throw new Error(message.success ? message.data.message : `HTTP ${response.status}`);
+      throw new Refusal(message.success ? message.data.message : `HTTP ${response.status}`, response.status);
     }
     if (body !== undefined) changed();
     const parsed = schema.safeParse(data);

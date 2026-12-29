@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 import { actionsFor, canStart } from "../client/actions";
 import { answer } from "../client/messages";
+import { started } from "./fixtures";
 import en from "../client/locales/en.json";
 import zhCN from "../client/locales/zh-CN.json";
-import { ERROR_CODES, STATUSES, inScope } from "../shared/contracts";
+import { ERROR_CODES, STATUSES, inScope, isWorkOf } from "../shared/contracts";
 
 const keys = (value: object, path = ""): string[] =>
   Object.entries(value).flatMap(([key, inner]) => (typeof inner === "string" ? [`${path}${key}`] : keys(inner as object, `${path}${key}.`)));
@@ -17,11 +18,9 @@ test("both languages have every text, with the same blanks", () => {
   for (const status of STATUSES) expect(en.status).toHaveProperty(status);
 });
 
-test("someone else's ticket can only be commented on, unless by an admin", () => {
-  const theirs = { status: "review", assignee: { id: 2, name: "B" } };
-  expect(actionsFor(theirs, { id: 1, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
-  expect(actionsFor(theirs, { id: 1, role: "admin" }).map(({ name }) => name)).toEqual(["approve", "return", "close", "comment"]);
-  expect(actionsFor({ ...theirs, status: "invented" }, { id: 2, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
+test("whoever sees a ticket may do all its status allows", () => {
+  expect(actionsFor({ status: "review" }).map(({ name }) => name)).toEqual(["approve", "return", "close", "comment"]);
+  expect(actionsFor({ status: "invented" }).map(({ name }) => name)).toEqual(["comment"]);
 });
 
 test("tickets are the user's, free to take, or someone else's, and only the first two can be started", () => {
@@ -36,6 +35,17 @@ test("tickets are the user's, free to take, or someone else's, and only the firs
   expect(starts("ready")).toEqual([true, true, false]);
   expect(starts("working")).toEqual([true, false, false]);
   expect(starts("triage")).toEqual([false, false, false]);
+});
+
+test("the work is of whoever started last, wherever the ticket went since", () => {
+  const [me, ben] = [{ id: 1, name: "A" }, { id: 2, name: "B" }];
+  const back = { ...started(ben, 3), old: "review" }; // sent back by a reviewer
+  const passed = { ...started(ben, 4), kind: "assigned", old: "A", new: "B" };
+  expect(isWorkOf({ events: [started(me)] }, me)).toBe(true);
+  expect(isWorkOf({ events: [started(me), back, passed] }, me)).toBe(true);
+  expect(isWorkOf({ events: [started(me), started(ben, 2)] }, me)).toBe(false);
+  expect(isWorkOf({ events: [started(me), started(ben, 2), started(me, 3)] }, me)).toBe(true);
+  expect(isWorkOf({ events: [] }, me)).toBe(false);
 });
 
 /** An error as the app gets it from a handler of the daemon. */

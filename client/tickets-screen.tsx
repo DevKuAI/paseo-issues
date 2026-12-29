@@ -3,7 +3,7 @@ import { FlatList, TextInput } from "@getpaseo/plugin/client/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, mayMove, watchTickets } from "../shared/contracts";
+import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, watchTickets } from "../shared/contracts";
 import { canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { Button, IconButton, Options, type Styles, Tabs, shortTime, useStacked, useStyles } from "./kit";
@@ -175,7 +175,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             first={stacked && index === 0}
             last={index === visible.length - 1}
             onOpen={() => open(item)}
-            onAssign={me && mayMove(item, me) ? () => setAssigning(item) : undefined}
+            onAssign={() => setAssigning(item)}
             onStart={() => open(item, { start: "1" })}
             openAgent={props.navigation ? (agentId) => props.navigation?.openAgent({ agentId }) : undefined}
           />
@@ -227,8 +227,7 @@ function Row(props: {
   last: boolean;
   onOpen(): void;
   onStart(): void;
-  /** Undefined for a ticket that is not the user's to pass on. */
-  onAssign?: () => void;
+  onAssign(): void;
   openAgent?: (agentId: string) => void;
 }) {
   const { styles, stacked, ticket, openAgent } = props;
@@ -264,7 +263,7 @@ function Row(props: {
         <View style={styles.colActions}>
           {/* With a session on it, another is started from the ticket, where the user sees the first. */}
           {props.startable && !(ticket.status === "working" && sessions[0]) ? <IconButton styles={styles} showLabel={stacked} icon="Play" label={t("action.start")} onPress={props.onStart} /> : null}
-          {props.onAssign ? <IconButton styles={styles} showLabel={stacked} icon="UserPlus" label={t("action.assign")} onPress={props.onAssign} /> : null}
+          <IconButton styles={styles} showLabel={stacked} icon="UserPlus" label={t("action.assign")} onPress={props.onAssign} />
           {sessions[0] && openAgent ? <SessionButton styles={styles} showLabel={stacked} session={sessions[0]} openAgent={openAgent} /> : null}
         </View>
       </View>

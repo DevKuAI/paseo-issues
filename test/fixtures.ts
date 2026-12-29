@@ -1,4 +1,4 @@
-import type { Ticket } from "../shared/contracts";
+import type { Ticket, TicketEvent } from "../shared/contracts";
 
 export const ticket = (change: Partial<Ticket>): Ticket => ({
   id: 12,
@@ -21,3 +21,6 @@ export const ticket = (change: Partial<Ticket>): Ticket => ({
   events: [],
   ...change,
 });
+
+/** That someone started on a ticket. */
+export const started = (by: { id: number; name: string }, id = 1): TicketEvent => ({ id, kind: "status", user: by, old: "ready", new: "working", body: null, public: false, created_at: "2026-12-29T00:00:00Z" });
