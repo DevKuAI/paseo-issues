@@ -3,8 +3,9 @@
   "ticketNumber": "Ticket #{{id}}",
   "scope": {
     "label": "Show",
-    "mine": "For me",
-    "all": "Everyone's"
+    "mine": "Mine",
+    "all": "All",
+    "free": "Unclaimed"
   },
   "status": {
     "triage": "To triage",
@@ -30,9 +31,10 @@
     "urgent": "Urgent"
   },
   "empty": {
-    "mine": "Nothing is yours or free to take.",
+    "mine": "No open ticket is assigned to you.",
     "all": "There are no open tickets.",
-    "filtered": "No ticket matches."
+    "filtered": "No ticket matches.",
+    "free": "No ticket waits for someone to take it."
   },
   "truncated": "Only the first 500 tickets are shown.",
   "loading": "Loading…",
@@ -127,7 +129,7 @@
     "savePrefix": "Save",
     "sidebar": "Sidebar",
     "overview": "Show the counts in the sidebar",
-    "overviewHint": "A card with the tickets of each status that are yours or free to take. A number opens the list on it. Off, there is one row with the total."
+    "overviewHint": "A card with the unclaimed tickets, and yours by status. A number opens the list on it. Off, there is one row with the total."
   },
   "error": {
     "not_connected": "Connect to your ticket server in the plugin's settings first.",
@@ -241,8 +243,8 @@
   "openTickets": "Open tickets",
   "search": "Search tickets",
   "clearFilters": "Clear filters",
-  "showAll": "Show everyone's",
-  "anyStatus": "All open {{count}}",
+  "showAll": "Show all",
+  "anyStatus": "Open",
   "anyProject": "All projects",
   "column": {
     "status": "Status",
@@ -256,18 +258,19 @@
   "guide": {
     "title": "What is where",
     "list": "Tickets",
-    "listHint": "In the sidebar. Search, and filter by status and project. \"For me\" are the tickets assigned to you and those nobody has taken.",
+    "listHint": "In the sidebar. \"Mine\" are assigned to you, \"Unclaimed\" have nobody yet, \"All\" is everything you may see, ended ones too. Search, and filter by status and project.",
     "work": "Have an agent work on it",
     "workHint": "The play button in the list, or in a ticket. Choose an agent profile or a model. Starting takes the ticket.",
     "review": "Review",
     "reviewHint": "A ticket shows the commits and files of its branch. Accept and merge it, or send it back with a reason that goes to the session. \"Talk here\" shows the session without leaving the ticket.",
     "handover": "Hand over",
-    "handoverHint": "\"Assign\" in a ticket. The session can write the note, and the branch is pushed if you allow it.",
+    "handoverHint": "\"Assign\" in the list or in a ticket. The session can write the note, and the branch is pushed if you allow it.",
     "command": "In a session",
     "commandHint": "/ticket turns the conversation into a ticket; /ticket and a text starts one with that text. You check it before it is sent.",
     "keys": "Shortcuts",
     "keysHint": "⇧⌘U opens the tickets, Ctrl+Shift+U on Windows and Linux. Change it in Settings → Shortcuts. Creating a ticket is in the Command Center too.",
     "data": "Data",
     "dataHint": "Your address and token stay on this computer, in ~/.paseo/plugin-data/paseo-issues."
-  }
+  },
+  "truncatedClosed": "Only the last 500 are shown."
 }

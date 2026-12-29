@@ -8,7 +8,7 @@ Ticket projects are matched to the projects on your host by their Git address, w
 
 ## What you can do
 
-- See the open tickets that are yours or free to take, or everyone's. Search them, and filter by status and project. A card in the sidebar counts them by status; it can be turned off.
+- See your tickets, those that nobody has taken, or all that you may see, ended ones too. Search them, filter by status and project, and assign from the list. A card in the sidebar counts the unclaimed ones and yours by status; it can be turned off.
 - See in the list which sessions are running or need you, and talk to a session without leaving its ticket.
 - Create a ticket, or type `/ticket` in a session to have the agent turn the conversation into one, or `/ticket` and a text to start with that. You check the text before it is sent.
 - Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back. When you send it back, your reason can go straight to its session, which then makes the changes.

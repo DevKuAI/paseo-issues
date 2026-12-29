@@ -37,6 +37,13 @@ export function useStyles(theme: Theme, compact: boolean) {
 
       // The table is drawn row by row in a virtualized list: sides on each row, a cap on the first and the last.
       list: { paddingHorizontal: pad, paddingBottom: 24 },
+      tabs: { flexDirection: "row", flexWrap: "wrap", columnGap: 20, paddingHorizontal: pad, borderBottomWidth: 1, borderBottomColor: c.border },
+      // Over the line under all tabs, so that the chosen one's covers it.
+      tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 12, paddingBottom: 10, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: "transparent" },
+      tabHover: { borderBottomColor: c.border },
+      tabActive: { borderBottomColor: c.foreground },
+      tabText: { color: c.foregroundMuted, fontSize: base },
+      tabActiveText: { color: c.foreground, fontWeight: "600" },
       filters: { gap: 8, paddingBottom: 12 },
       sides: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: c.border },
       topCap: { borderTopWidth: 1, borderTopLeftRadius: 10, borderTopRightRadius: 10 },
@@ -56,7 +63,7 @@ export function useStyles(theme: Theme, compact: boolean) {
       colTicket: { flex: compact ? undefined : 1, minWidth: 0, gap: 2 },
       colPlace: { ...column(150), flexDirection: compact ? "row" : "column", gap: compact ? 8 : 0 },
       colUpdated: column(86),
-      colActions: { ...column(72), flexDirection: "row", gap: 4 },
+      colActions: { ...column(104), flexDirection: "row", gap: 4 },
       nothing: { alignItems: "center", gap: 12, padding: 40 },
 
       heading: { color: c.foreground, fontSize: theme.fontSize?.xl ?? 20, fontWeight: "600" },
@@ -83,7 +90,7 @@ export function useStyles(theme: Theme, compact: boolean) {
       disabled: { opacity: 0.5 },
       line: field,
       input: { ...field, minHeight: 120, textAlignVertical: "top" },
-      colors: { muted: c.foregroundMuted },
+      colors: { muted: c.foregroundMuted, foreground: c.foreground },
     } as const;
   }, [theme, compact]);
 }
@@ -116,6 +123,33 @@ export function Button(props: { styles: Styles; label: string; onPress(): void; 
     >
       <Text style={[primary ? styles.primaryText : kind === "danger" ? styles.danger : active === false ? styles.muted : styles.small, active && styles.chipActiveText]}>{props.label}</Text>
     </Pressable>
+  );
+}
+
+/** The views of a page, underlined like a book's. Buttons for the keyboard and readers, each with what it counts. */
+export function Tabs<Value extends string>(props: { styles: Styles; label: string; value: Value; tabs: readonly { value: Value; label: string; icon: string; count?: number }[]; onChange(value: Value): void }) {
+  const { styles } = props;
+  return (
+    <View role="navigation" aria-label={props.label} style={styles.tabs}>
+      {props.tabs.map(({ value, label, icon, count }) => {
+        const active = value === props.value;
+        return (
+          <Pressable
+            key={value}
+            accessibilityRole="button"
+            accessibilityLabel={count ? `${label} ${count}` : label}
+            accessibilityState={{ selected: active }}
+            {...webAria({ "aria-current": active ? "page" : undefined })}
+            onPress={() => props.onChange(value)}
+            style={({ hovered }: Press) => [styles.tab, hovered && styles.tabHover, active && styles.tabActive]}
+          >
+            <Icon name={icon} size={15} color={active ? styles.colors.foreground : styles.colors.muted} />
+            <Text style={[styles.tabText, active && styles.tabActiveText]}>{label}</Text>
+            {count ? <Text style={styles.number}>{count}</Text> : null}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

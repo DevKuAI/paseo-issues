@@ -3,6 +3,8 @@ import { z } from "zod";
 
 export const STATUSES = ["triage", "ready", "working", "needs_info", "review", "accepted", "done", "rejected"] as const;
 export type Status = (typeof STATUSES)[number];
+/** Tickets that are over. They may still be opened again. */
+export const CLOSED = ["done", "rejected"] as const satisfies readonly Status[];
 /** Tickets that still need something done. */
 export const OPEN: readonly Status[] = ["triage", "ready", "working", "needs_info", "review", "accepted"];
 
@@ -93,19 +95,23 @@ export const saveConnection = defineRpc({
 
 export const listTickets = defineRpc({
   name: "tickets.list",
-  input: z.object({}),
-  /** The open ones, the last changed first. */
+  /** All open ones, or with `closed` the last that ended that way. */
+  input: z.object({ closed: z.enum(CLOSED).nullable() }),
+  /** What the user may see, the last changed first. */
   output: z.object({ server: z.string(), me, tickets: z.array(ticket), truncated: z.boolean() }),
 });
 
-/** Whether a ticket is the user's, or anyone's to take. */
-export const concerns = (ticket: Pick<Ticket, "assignee">, user: Pick<Me, "id">): boolean => !ticket.assignee || ticket.assignee.id === user.id;
+/** Whose tickets to show: the user's, those that nobody has and someone should take, or all the user may see. */
+export const SCOPES = ["mine", "free", "all"] as const;
+export type Scope = (typeof SCOPES)[number];
+export const inScope = (ticket: Pick<Ticket, "assignee" | "status">, scope: Scope, user: Pick<Me, "id">): boolean =>
+  scope === "all" || (scope === "mine" ? ticket.assignee?.id === user.id : !ticket.assignee && (ticket.status === "triage" || ticket.status === "ready"));
 
 export const countTickets = defineRpc({
   name: "tickets.count",
   input: z.object({}),
-  /** By status, of the open tickets that concern the user; null while the plugin is not connected. */
-  output: z.object({ counts: z.record(z.string(), z.number()).nullable() }),
+  /** Tickets free to take, and the user's open ones by status; null while the plugin is not connected. */
+  output: z.object({ counts: z.object({ free: z.number(), mine: z.record(z.string(), z.number()) }).nullable() }),
 });
 
 /** Says that something changed, and not what: whoever shows tickets reads them again. */

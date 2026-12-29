@@ -1,10 +1,10 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Modal, SettingsSelect, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
+import { Modal, SettingsSwitch, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { type Me, type Ticket, assignTicket, prepareHandover, writeHandover } from "../shared/contracts";
-import { Button, NoteInput, type Styles } from "./kit";
+import { Button, NoteInput, Options, type Styles } from "./kit";
 import { useWords } from "./messages";
 
 const NOBODY = "0";
@@ -66,15 +66,16 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
     <Modal title={t("assign.title", { id: ticket.id })} open onOpenChange={(open) => !open && props.onClose()}>
       <Modal.Content>
         {prepared.isError ? <Text style={styles.danger}>{problem(prepared.error)}</Text> : null}
-        <SettingsSelect
+        {prepared.isPending ? <Text style={styles.muted}>{t("loading")}</Text> : null}
+        <Options
+          styles={styles}
           label={t("assign.to")}
           value={to}
           options={[
-            { label: prepared.isPending ? t("loading") : t("start.none"), value: "" },
             ...others.map(({ id, name }) => ({ label: id === props.me.id ? t("assign.me", { name }) : name, value: String(id) })),
-            ...(ticket.assignee ? [{ label: t("assign.nobody"), value: NOBODY }] : []),
+            ...(ticket.assignee && prepared.data ? [{ label: t("assign.nobody"), value: NOBODY }] : []),
           ]}
-          onValueChange={(value) => {
+          onChange={(value) => {
             setTo(value);
             setMissing(false);
           }}

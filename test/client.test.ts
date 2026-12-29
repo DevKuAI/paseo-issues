@@ -3,7 +3,7 @@ import { actionsFor, canStart } from "../client/actions";
 import { answer } from "../client/messages";
 import en from "../client/locales/en.json";
 import zhCN from "../client/locales/zh-CN.json";
-import { ERROR_CODES, STATUSES, concerns } from "../shared/contracts";
+import { ERROR_CODES, STATUSES, inScope } from "../shared/contracts";
 
 const keys = (value: object, path = ""): string[] =>
   Object.entries(value).flatMap(([key, inner]) => (typeof inner === "string" ? [`${path}${key}`] : keys(inner as object, `${path}${key}.`)));
@@ -24,10 +24,14 @@ test("someone else's ticket can only be commented on, unless by an admin", () =>
   expect(actionsFor({ ...theirs, status: "invented" }, { id: 2, role: "member" }).map(({ name }) => name)).toEqual(["comment"]);
 });
 
-test("what concerns the user is theirs or nobody's, and only that can be started", () => {
+test("tickets are the user's, free to take, or someone else's, and only the first two can be started", () => {
   const me = { id: 1 };
   const [mine, theirs] = [{ id: 1, name: "A" }, { id: 2, name: "B" }];
-  expect([mine, null, theirs].map((assignee) => concerns({ assignee }, me))).toEqual([true, true, false]);
+  const scopes = (status: string, scope: "mine" | "free" | "all") => [mine, null, theirs].map((assignee) => inScope({ status, assignee }, scope, me));
+  expect(scopes("ready", "mine")).toEqual([true, false, false]);
+  expect(scopes("ready", "free")).toEqual([false, true, false]);
+  expect(scopes("needs_info", "free")).toEqual([false, false, false]); // waits for the reporter
+  expect(scopes("done", "all")).toEqual([true, true, true]);
   const starts = (status: string) => [mine, null, theirs].map((assignee) => canStart({ status, assignee }, me));
   expect(starts("ready")).toEqual([true, true, false]);
   expect(starts("working")).toEqual([true, false, false]);

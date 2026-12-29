@@ -64,9 +64,9 @@ export function ticketApi({ url, token }: Connection) {
     assign: (id: number, userId: number | null, note: string, branch: string | null): Promise<Ticket> =>
       call(ticket, `/tickets/${id}/assignee`, { user_id: userId, note, ...(branch ? { branch } : {}) }),
     comment: (id: number, body: string, isPublic = false): Promise<Ticket> => call(ticket, `/tickets/${id}/comments`, { body, public: isPublic }),
-    /** The tickets that match, up to a few hundred: the server hands them out in pages. */
+    /** The tickets that match, the last changed first, up to a few hundred: the server hands them out in pages. */
     async tickets(filter: { status: readonly Status[]; assignee?: "me" }): Promise<{ tickets: Ticket[]; truncated: boolean }> {
-      const query = new URLSearchParams({ status: filter.status.join(","), per_page: "100" });
+      const query = new URLSearchParams({ status: filter.status.join(","), per_page: "100", order: "desc" });
       if (filter.assignee) query.set("assignee", filter.assignee);
       const tickets: Ticket[] = [];
       for (let n = 0; n < MAX_PAGES; n++) {

@@ -35,7 +35,7 @@ Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. F
 | --- | --- |
 | `GET /me` | `{id, name, role}`; `role` is `admin` or `member` |
 | `GET /projects` | `{data: [project]}`, each with its `members` as `{id, name}` |
-| `GET /tickets?status=a,b&assignee=me&per_page=100&cursor=` | `{data: [ticket], next_cursor}` |
+| `GET /tickets?status=a,b&assignee=me&per_page=100&order=desc&cursor=` | `{data: [ticket], next_cursor}` |
 | `GET /tickets/{id}` | a ticket with its `events` |
 | `POST /tickets` `{project, type, priority, title, content}` | the new ticket |
 | `POST /tickets/{id}/status` `{status, note, public}` | the ticket |

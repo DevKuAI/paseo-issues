@@ -17,13 +17,13 @@ import {
   assignTicket,
   carryOnTicket,
   commentTicket,
-  concerns,
   countTickets,
   createTicket,
   getConnection,
   getDraft,
   getTicket,
   getWork,
+  inScope,
   listChoices,
   listProjects,
   listTickets,
@@ -76,10 +76,10 @@ export default function contribute(server: PluginServerContext) {
   });
 
   server.handle(watchTickets, (_input, { push, signal }) => onChange(signal, () => void push({})));
-  server.handle(listTickets, async () => {
+  server.handle(listTickets, async ({ closed }) => {
     const connection = await requireConnection();
     const client = ticketApi(connection);
-    const [me, { tickets, truncated }] = await Promise.all([client.me(), client.tickets({ status: OPEN })]);
+    const [me, { tickets, truncated }] = await Promise.all([client.me(), client.tickets({ status: closed ? [closed] : OPEN })]);
     return { server: connection.url, me, tickets: tickets.sort((a, b) => b.updated_at.localeCompare(a.updated_at)), truncated };
   });
   server.handle(countTickets, async () => {
@@ -87,9 +87,9 @@ export default function contribute(server: PluginServerContext) {
     if (!connection) return { counts: null };
     const client = ticketApi(connection);
     const [me, { tickets }] = await Promise.all([client.me(), client.tickets({ status: OPEN })]);
-    const counts: Record<string, number> = {};
-    for (const ticket of tickets) if (concerns(ticket, me)) counts[ticket.status] = (counts[ticket.status] ?? 0) + 1;
-    return { counts };
+    const mine: Record<string, number> = {};
+    for (const ticket of tickets) if (inScope(ticket, "mine", me)) mine[ticket.status] = (mine[ticket.status] ?? 0) + 1;
+    return { counts: { free: tickets.filter((ticket) => inScope(ticket, "free", me)).length, mine } };
   });
   server.handle(getTicket, async ({ server: url, id }, { paseo }) => {
     const connection = await sameServer(url);

@@ -1,19 +1,23 @@
 import { type AgentRef, type PluginScreenProps, useAgent, useAgents, useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { FlatList, TextInput } from "@getpaseo/plugin/client/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { type Me, OPEN, type Status, TICKET_LABEL, type Ticket, concerns, listTickets, watchTickets } from "../shared/contracts";
+import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, mayMove, watchTickets } from "../shared/contracts";
 import { canStart } from "./actions";
-import { Button, IconButton, Options, type Styles, shortTime, useStacked, useStyles } from "./kit";
+import { AssignModal } from "./assign-modal";
+import { Button, IconButton, Options, type Styles, Tabs, shortTime, useStacked, useStyles } from "./kit";
 import { answer, useWords } from "./messages";
 import { NewTicketModal, type Origin } from "./new-ticket";
 import { TicketDetail } from "./ticket-detail";
 
 export const QUERY_KEY = ["paseo-issues"];
 
-type Filters = { all: boolean; status: Status | null; project: string | null; search: string };
-const NO_FILTERS: Filters = { all: false, status: null, project: null, search: "" };
+const SCOPE_ICONS: Record<Scope, string> = { mine: "CircleUser", free: "Inbox", all: "Layers" };
+
+type Filters = { scope: Scope; status: Status | null; project: string | null; search: string };
+const NO_FILTERS: Filters = { scope: "mine", status: null, project: null, search: "" };
+const ended = (status: Status | null) => CLOSED.find((item) => item === status) ?? null;
 
 /** One screen for the list and a ticket, so that going back finds the list as it was left. */
 export function TicketsScreen(props: PluginScreenProps & { openSettings(): void }) {
@@ -23,11 +27,12 @@ export function TicketsScreen(props: PluginScreenProps & { openSettings(): void 
   const [filters, setFilters] = useState(NO_FILTERS);
   const queries = useQueryClient();
   useSubscription(watchTickets, {}, () => void queries.invalidateQueries({ queryKey: QUERY_KEY }));
-  // The sidebar opens the list on a status; `at` is another one for each press, which sets it again.
-  const linked = OPEN.find((status) => status === params.status);
+  // The sidebar opens the list on one of its counts; `at` is another one for each press, which sets it again.
+  const scope = SCOPES.find((item) => item === params.scope);
+  const status = OPEN.find((item) => item === params.status) ?? null;
   useEffect(() => {
-    if (linked) setFilters({ ...NO_FILTERS, status: linked });
-  }, [linked, params.at]);
+    if (scope) setFilters({ ...NO_FILTERS, scope, status });
+  }, [scope, status, params.at]);
 
   const id = Number(params.id);
   const { server } = params;
@@ -47,10 +52,12 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const { t, word, problem } = useWords();
   const load = useRpc(listTickets);
   const queries = useQueryClient();
-  const list = useQuery({ queryKey: [...QUERY_KEY, "list"], queryFn: () => answer(() => load({})), refetchInterval: 60_000, retry: false });
+  const closed = ended(filters.status);
+  const list = useQuery({ queryKey: [...QUERY_KEY, "list", closed], queryFn: () => answer(() => load({ closed })), placeholderData: keepPreviousData, refetchInterval: 60_000, retry: false });
   const data = list.data?.value;
   const trouble = list.error ?? list.data?.refused;
   const [creating, setCreating] = useState(false);
+  const [assigning, setAssigning] = useState<Ticket | null>(null);
   const origin: Origin | null = params.draftFrom ? { agentId: params.draftFrom } : params.create ? { given: params.create } : creating ? {} : null;
 
   const all = data?.tickets;
@@ -63,13 +70,14 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const scoped = useMemo(
     () =>
       (all ?? [])
-        .filter((ticket) => filters.all || (me && concerns(ticket, me)))
+        .filter((ticket) => me && inScope(ticket, filters.scope, me))
         .filter((ticket) => project === null || ticket.project.key === project)
         .filter((ticket) => !keyword || `#${ticket.id} ${ticket.title}\n${ticket.content}\n${ticket.submitter ?? ""}`.toLowerCase().includes(keyword)),
-    [all, me, filters.all, project, keyword],
+    [all, me, filters.scope, project, keyword],
   );
   const visible = useMemo(() => scoped.filter(({ status }) => filters.status === null || status === filters.status).sort((a, b) => urgency(b) - urgency(a)), [scoped, filters.status]);
-  const count = (status: Status) => scoped.filter((ticket) => ticket.status === status).length;
+  // Open and ended tickets are read apart, so only what is shown can be counted.
+  const counted = (status: Status, label: string) => (Boolean(ended(status)) === Boolean(closed) && (!closed || status === closed) ? `${label} ${scoped.filter((ticket) => ticket.status === status).length}` : label);
   const filtered = filters.status !== null || project !== null || Boolean(keyword);
   const open = (ticket: Ticket, more: Record<string, string> = {}) => props.openScreen({ screenId: "tickets", params: { server: data?.server ?? "", id: String(ticket.id), ...more } });
 
@@ -79,20 +87,12 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
         <Options
           styles={styles}
           hideLabel
-          label={t("scope.label")}
-          value={filters.all ? "all" : "mine"}
-          options={[
-            { value: "mine", label: t("scope.mine") },
-            { value: "all", label: t("scope.all") },
-          ]}
-          onChange={(value) => setFilters({ all: value === "all" })}
-        />
-        <Options
-          styles={styles}
-          hideLabel
           label={t("column.status")}
           value={filters.status ?? "any"}
-          options={[{ value: "any" as const, label: t("anyStatus", { count: scoped.length }) }, ...OPEN.map((value) => ({ value, label: `${word("status", value)} ${count(value)}` }))]}
+          options={[
+            { value: "any" as const, label: closed ? t("anyStatus") : `${t("anyStatus")} ${scoped.length}` },
+            ...(filters.scope === "free" ? (["triage", "ready"] as const) : [...OPEN, ...CLOSED]).map((value) => ({ value, label: counted(value, word("status", value)) })),
+          ]}
           onChange={(value) => setFilters({ status: value === "any" ? null : value })}
         />
         {projects.length > 1 ? (
@@ -105,7 +105,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             onChange={(value) => setFilters({ project: value || null })}
           />
         ) : null}
-        {data.truncated ? <Text style={styles.muted}>{t("truncated")}</Text> : null}
+        {data.truncated ? <Text style={styles.muted}>{t(closed ? "truncatedClosed" : "truncated")}</Text> : null}
       </View>
       {stacked ? null : (
         <View style={[styles.sides, styles.topCap, styles.tableRow, styles.firstRow, styles.head]}>
@@ -118,18 +118,27 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
       )}
     </>
   ) : null;
-  const nothing = trouble ? null : !data ? (
+  const nothing = trouble ? null : !data || list.isPlaceholderData ? (
     <Text style={styles.empty}>{t("loading")}</Text>
   ) : (
     <View style={[styles.sides, styles.bottomCap, stacked && styles.topCap, styles.nothing]}>
-      <Text style={[styles.muted, { textAlign: "center" }]}>{filtered ? t("empty.filtered") : filters.all ? t("empty.all") : t("empty.mine")}</Text>
-      {filtered ? <Button styles={styles} label={t("clearFilters")} onPress={() => setFilters({ ...NO_FILTERS, all: filters.all })} /> : null}
-      {!filtered && !filters.all ? <Button styles={styles} label={t("showAll")} onPress={() => setFilters({ all: true })} /> : null}
+      <Text style={[styles.muted, { textAlign: "center" }]}>{filtered ? t("empty.filtered") : t(`empty.${filters.scope}`)}</Text>
+      {filtered ? <Button styles={styles} label={t("clearFilters")} onPress={() => setFilters({ ...NO_FILTERS, scope: filters.scope })} /> : null}
+      {!filtered && filters.scope !== "all" ? <Button styles={styles} label={t("showAll")} onPress={() => setFilters({ scope: "all" })} /> : null}
     </View>
   );
 
+  // Of the open ones: while ended tickets are shown, those are not at hand.
+  const waiting = (scope: Scope) => (closed || !me ? undefined : (all ?? []).filter((ticket) => inScope(ticket, scope, me)).length);
   return (
     <>
+      <Tabs
+        styles={styles}
+        label={t("scope.label")}
+        value={filters.scope}
+        tabs={SCOPES.map((value) => ({ value, label: t(`scope.${value}`), icon: SCOPE_ICONS[value], count: waiting(value) }))}
+        onChange={(scope) => setFilters({ scope, status: scope === "free" ? null : filters.status })}
+      />
       <View style={styles.toolbar}>
         <TextInput
           accessibilityLabel={t("search")}
@@ -166,11 +175,25 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             first={stacked && index === 0}
             last={index === visible.length - 1}
             onOpen={() => open(item)}
+            onAssign={me && mayMove(item, me) ? () => setAssigning(item) : undefined}
             onStart={() => open(item, { start: "1" })}
             openAgent={props.navigation ? (agentId) => props.navigation?.openAgent({ agentId }) : undefined}
           />
         )}
       />
+      {assigning && me && data ? (
+        <AssignModal
+          styles={styles}
+          server={data.server}
+          ticket={assigning}
+          me={me}
+          onClose={() => setAssigning(null)}
+          onDone={() => {
+            setAssigning(null);
+            void queries.invalidateQueries({ queryKey: QUERY_KEY });
+          }}
+        />
+      ) : null}
       {origin ? (
         <NewTicketModal
           key={params.draftFrom ?? params.create}
@@ -204,6 +227,8 @@ function Row(props: {
   last: boolean;
   onOpen(): void;
   onStart(): void;
+  /** Undefined for a ticket that is not the user's to pass on. */
+  onAssign?: () => void;
   openAgent?: (agentId: string) => void;
 }) {
   const { styles, stacked, ticket, openAgent } = props;
@@ -239,6 +264,7 @@ function Row(props: {
         <View style={styles.colActions}>
           {/* With a session on it, another is started from the ticket, where the user sees the first. */}
           {props.startable && !(ticket.status === "working" && sessions[0]) ? <IconButton styles={styles} showLabel={stacked} icon="Play" label={t("action.start")} onPress={props.onStart} /> : null}
+          {props.onAssign ? <IconButton styles={styles} showLabel={stacked} icon="UserPlus" label={t("action.assign")} onPress={props.onAssign} /> : null}
           {sessions[0] && openAgent ? <SessionButton styles={styles} showLabel={stacked} session={sessions[0]} openAgent={openAgent} /> : null}
         </View>
       </View>
