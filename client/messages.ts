@@ -2,6 +2,7 @@ import { defineTranslations, useTranslation } from "@getpaseo/plugin/client";
 import { ERROR_CODES } from "../shared/contracts";
 import en from "./locales/en.json";
 import zhCN from "./locales/zh-CN.json";
+import { shortTime } from "./text";
 
 export const messages = defineTranslations({ resources: { en, "zh-CN": zhCN } });
 
@@ -31,7 +32,7 @@ export async function answer<Value>(read: () => Promise<Value>): Promise<{ value
 
 /** `t`, with the words for a value of the server: one this version does not know is shown as it is. */
 export function useWords() {
-  const { t } = useTranslation(messages);
+  const { t, locale } = useTranslation(messages);
   const word = (group: "status" | "type" | "priority" | "agent", value: string): string =>
     value in en[group] ? (t as (key: string) => string)(`${group}.${value}`) : value;
   /** "2 h 5 min": days and hours once it is long, since minutes then say nothing. */
@@ -46,5 +47,5 @@ export function useWords() {
     const code = codeOf(error);
     return code ? t(`error.${code}`) : messageOf(error);
   };
-  return { t, word, time, problem };
+  return { t, word, time, when: (iso: string) => shortTime(iso, locale), problem };
 }

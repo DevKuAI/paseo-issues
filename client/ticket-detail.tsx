@@ -2,14 +2,16 @@ import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { useRpc } from "@getpaseo/plugin/client";
 import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Text, type TextInput, View } from "react-native";
 import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getTicket, getWork, isWorkOf, mergeWork, moveTicket } from "../shared/contracts";
 import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
-import { Button, IconButton, NoteInput, type Styles, Switch, shortTime } from "./kit";
+import { forget, useKept } from "./kept";
+import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble } from "./kit";
 import { answer, useWords } from "./messages";
 import { StartModal } from "./start-modal";
+import { demote } from "./text";
 import { WorkSection } from "./work-section";
 
 const QUERY_KEY = ["paseo-issues"];
@@ -32,12 +34,20 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   });
   const work = withWork ? (found.data?.work ?? null) : null;
   const tell = useRpc(carryOnTicket);
-  const carryOn = useMutation({ mutationFn: () => tell({ server, id }), onSuccess: () => toast.show(t("work.told"), { variant: "success" }), onError: (error) => toast.error(problem(error)) });
+  const carryOn = useMutation({ mutationFn: () => tell({ server, id }), onSuccess: () => toast.show(t("work.told"), { variant: "success" }) });
   const [acting, setActing] = useState<Action | null>(null);
   const [starting, setStarting] = useState(props.params.start === "1");
+  /** Whether that dialog came with the page, with nothing behind it that had the focus. */
+  const [startFirst, setStartFirst] = useState(starting);
   /** The session shown in place of the ticket. */
   const [chat, setChat] = useState<{ agentId: string; title: string } | null>(null);
   const [assigning, setAssigning] = useState(false);
+  /** Only for a refresh the user asked for: those by themselves must not make the button flicker. */
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    setRefreshing(true);
+    void query.refetch().finally(() => setRefreshing(false));
+  };
   const changed = () => {
     setActing(null);
     setAssigning(false);
@@ -45,19 +55,19 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   };
 
   const back = (
-    <View style={styles.bar}>
+    <View style={styles.pageBar}>
       <IconButton styles={styles} showLabel icon="ArrowLeft" label={t("back")} onPress={() => props.openScreen({ screenId: "tickets" })} />
       <View style={styles.grow} />
-      <IconButton styles={styles} icon="RefreshCw" label={t("refresh")} disabled={query.isFetching} onPress={() => void query.refetch()} />
+      <IconButton styles={styles} icon="RefreshCw" label={t("refresh")} disabled={refreshing} onPress={refresh} />
     </View>
   );
   const trouble = query.error ?? query.data?.refused;
   if (!query.data?.value) {
     return (
-      <>
+      <View style={styles.page}>
         {back}
-        <Text style={trouble ? [styles.danger, styles.bar] : styles.empty}>{trouble ? problem(trouble) : t("loading")}</Text>
-      </>
+        {trouble ? <Trouble styles={styles} text={problem(trouble)} busy={refreshing} onRetry={refresh} openSettings={props.openSettings} /> : <Text style={styles.empty}>{t("loading")}</Text>}
+      </View>
     );
   }
   if (chat) {
@@ -65,9 +75,11 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
       <>
         <View style={styles.bar}>
           <IconButton styles={styles} showLabel icon="ArrowLeft" label={t("backToTicket")} onPress={() => setChat(null)} />
-          <Text style={[styles.title, styles.grow]} numberOfLines={1}>
-            {chat.title}
-          </Text>
+          <View style={styles.grow}>
+            <Heading styles={styles} level={1}>
+              {chat.title}
+            </Heading>
+          </View>
           <IconButton styles={styles} showLabel icon="MessageSquare" label={t("openSession")} onPress={() => props.navigation?.openAgent({ agentId: chat.agentId })} />
         </View>
         <View style={{ flex: 1 }}>
@@ -79,6 +91,8 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
 
   const { ticket, me, localPath, sessions } = query.data.value;
   const actions = actionsFor(ticket);
+  const moves = actions.filter(({ to }) => to);
+  const comment = actions.find(({ to }) => !to);
   const startable = canStart(ticket, me);
   const minutes = ticket.closed_at ? (Date.parse(ticket.closed_at) - Date.parse(ticket.created_at)) / 60_000 : null;
   const times = [ticket.worked_minutes === null ? null : t("times.worked", { time: time(ticket.worked_minutes) }), minutes === null ? null : t("times.total", { time: time(minutes) })];
@@ -86,12 +100,12 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
   const canTell = sentBack(ticket) && ticket.assignee?.id === me.id && sessions.length > 0 && sessions[0]?.status !== "running";
   return (
     <>
-      {back}
-      <ScrollView style={styles.grow} contentContainerStyle={styles.page}>
+      <ScrollView style={styles.grow} contentContainerStyle={styles.page} stickyHeaderIndices={[0]}>
+        {back}
         <View style={styles.section}>
-          <Text style={styles.heading}>
+          <Heading styles={styles} level={1} later={startFirst && Boolean(localPath)}>
             #{ticket.id} {ticket.title}
-          </Text>
+          </Heading>
           <Text style={styles.muted}>
             {[word("status", ticket.status), ticket.project.name, word("type", ticket.type), word("priority", ticket.priority), ticket.assignee ? t("assignee", { name: ticket.assignee.name }) : t("unassigned")].join(" · ")}
           </Text>
@@ -107,7 +121,7 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         <View style={styles.row}>
           {canTell ? <Button styles={styles} kind="primary" label={t("action.carryOn")} disabled={carryOn.isPending} onPress={() => carryOn.mutate()} /> : null}
           {startable ? <Button styles={styles} kind={again ? undefined : "primary"} label={t(again ? "action.startAgain" : "action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
-          {actions.map((action) => (
+          {moves.map((action) => (
             <Button
               key={action.name}
               styles={styles}
@@ -117,8 +131,11 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
               onPress={() => setActing(action)}
             />
           ))}
-          <Button styles={styles} label={t("action.assign")} onPress={() => setAssigning(true)} />
+          {/* These leave the ticket's status alone, so they are quieter than what moves it. */}
+          {comment ? <IconButton styles={styles} showLabel icon="MessageSquarePlus" label={t("action.comment")} onPress={() => setActing(comment)} /> : null}
+          <IconButton styles={styles} showLabel icon="UserPlus" label={t("action.assign")} onPress={() => setAssigning(true)} />
         </View>
+        <Problem styles={styles} text={carryOn.error ? problem(carryOn.error) : null} />
         {startable && !localPath ? (
           <View style={styles.row}>
             <Text style={styles.muted}>{t("startDisabled", { project: ticket.project.name })}</Text>
@@ -128,7 +145,9 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
 
         {sessions.length ? (
           <View style={styles.card}>
-            <Text style={styles.title}>{t("sessions")}</Text>
+            <Heading styles={styles} level={2}>
+              {t("sessions")}
+            </Heading>
             {sessions.map((session) => (
               <View key={session.agentId} style={styles.row}>
                 <Text style={[styles.text, styles.grow]} numberOfLines={1}>
@@ -145,11 +164,13 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
         {work ? <WorkSection styles={styles} target={{ server, id }} work={work} onChanged={changed} /> : null}
 
         <View style={styles.card}>
-          <Markdown>{ticket.content}</Markdown>
+          <Markdown>{demote(ticket.content)}</Markdown>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.title}>{t("history")}</Text>
+          <Heading styles={styles} level={2}>
+            {t("history")}
+          </Heading>
           {[...(ticket.events ?? [])].reverse().map((event) => (
             <EventRow key={event.id} styles={styles} event={event} />
           ))}
@@ -163,7 +184,10 @@ export function TicketDetail(props: PluginScreenProps & { openSettings(): void; 
           server={server}
           ticket={ticket}
           localPath={localPath}
-          onClose={() => setStarting(false)}
+          onClose={() => {
+            setStarting(false);
+            setStartFirst(false);
+          }}
           onStarted={(agentId) => {
             setStarting(false);
             changed();
@@ -182,7 +206,7 @@ const sentBack = (ticket: Ticket): boolean => {
 };
 
 function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
-  const { t, word } = useWords();
+  const { t, word, when } = useWords();
   const what = (): string => {
     switch (event.kind) {
       case "created":
@@ -200,18 +224,20 @@ function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
   return (
     <View style={styles.event}>
       <Text style={styles.muted}>
-        {[event.user?.name, what(), shortTime(event.created_at), ...(event.public && event.body ? [t("visibleOutside")] : [])].filter(Boolean).join(" · ")}
+        {[event.user?.name, what(), when(event.created_at), ...(event.public && event.body ? [t("visibleOutside")] : [])].filter(Boolean).join(" · ")}
       </Text>
-      {event.body ? <Markdown>{event.body}</Markdown> : null}
+      {event.body ? <Markdown>{demote(event.body)}</Markdown> : null}
     </View>
   );
 }
 
 function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; action: Action; work: Result | null; canTell: boolean; onClose(): void; onDone(): void }) {
   const { styles, action } = props;
-  const { t, problem } = useWords();
+  const { t, word, problem } = useWords();
   const toast = useToast();
-  const [note, setNote] = useState("");
+  const draft = `act:${props.server}#${props.ticket.id}:${action.name}`;
+  const [note, setNote] = useKept(draft, "");
+  const input = useRef<TextInput>(null);
   const [isPublic, setPublic] = useState(false);
   const [missing, setMissing] = useState(false);
   const move = useRpc(moveTicket);
@@ -227,10 +253,14 @@ function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; ac
   const tellable = action.name === "return" && props.canTell;
   const [telling, setTelling] = useState(true);
   const send = useMutation({
-    mutationFn: async (): Promise<void> => {
+    /** Answers what the user should still know when it went through. */
+    mutationFn: async (): Promise<string | null> => {
       const target = { server: props.server, id: props.ticket.id };
       const told = isPublic || action.note === "public";
-      if (!action.to) return void (await comment({ ...target, body: note.trim(), public: told }));
+      if (!action.to) {
+        await comment({ ...target, body: note.trim(), public: told });
+        return null;
+      }
       // The merge comes first: work that does not merge is not accepted.
       const { branch, head, base } = mergeable ?? { branch: "", head: "", base: "" };
       const merges = mergeable !== null && merging;
@@ -242,17 +272,29 @@ function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; ac
         throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
       });
       // The ticket has moved by now, so a session that cannot be told does not undo it.
-      if (tellable && telling) await tell(target).catch((error) => toast.error(t("work.notTold", { reason: problem(error) })));
+      if (tellable && telling) return tell(target).then(() => null, (error) => t("work.notTold", { reason: problem(error) }));
+      return null;
     },
-    onSuccess: props.onDone,
-    onError: (error) => toast.error(problem(error)),
+    onSuccess: (warning) => {
+      forget(draft);
+      const { id } = props.ticket;
+      if (warning) toast.show(warning, { variant: "warning", durationMs: 15_000 });
+      else toast.show(action.to ? t("done.moved", { id, status: word("status", action.to) }) : t("done.commented", { id }), { variant: "success" });
+      props.onDone();
+    },
   });
-  const submit = () => (action.note !== "optional" && !note.trim() ? setMissing(true) : send.mutate());
+  const submit = () => {
+    if (action.note === "optional" || note.trim()) return send.mutate();
+    setMissing(true);
+    input.current?.focus();
+  };
   return (
     <Modal title={`${t(`action.${action.name}`)} · #${props.ticket.id}`} open onOpenChange={(open) => !open && props.onClose()}>
       <Modal.Content>
-        <NoteInput
+        <Field
           styles={styles}
+          inputRef={input}
+          error={missing ? t("note.required") : null}
           label={t(action.name === "comment" ? "note.comment" : action.note === "optional" ? "note.optional" : "note.label")}
           value={note}
           autoFocus
@@ -262,14 +304,21 @@ function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; ac
           }}
           hint={action.note === "public" && props.ticket.from_service ? t("note.alwaysPublic") : undefined}
         />
-        {missing ? <Text style={styles.danger}>{t("note.required")}</Text> : null}
         {mergeable ? <Switch styles={styles} label={t("work.merge", { base: mergeable.base })} hint={t("work.mergeHint")} value={merging} onChange={setMerging} /> : null}
         {mergeable && merging && mergeable.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: mergeable.uncommitted.length })}</Text> : null}
         {tellable ? <Switch styles={styles} label={t("work.tell")} hint={t("work.tellHint")} value={telling} onChange={setTelling} /> : null}
         {action.note === "public" || !props.ticket.from_service ? null : <Switch styles={styles} label={t("note.public")} hint={t("note.publicHint")} value={isPublic} onChange={setPublic} />}
+        <Problem styles={styles} text={send.error ? problem(send.error) : null} />
         <View style={styles.row}>
-          <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("send")} disabled={send.isPending} onPress={submit} />
-          <Button styles={styles} label={t("cancel")} onPress={props.onClose} />
+          <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t(`action.${action.name}`)} disabled={send.isPending} onPress={submit} />
+          <Button
+            styles={styles}
+            label={t("cancel")}
+            onPress={() => {
+              forget(draft);
+              props.onClose();
+            }}
+          />
         </View>
       </Modal.Content>
     </Modal>

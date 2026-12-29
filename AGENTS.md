@@ -8,6 +8,9 @@ Public repository: no company names, internal addresses or real tickets in code,
 - Colleagues have this plugin alone. Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`, nor on another plugin's code, data, metadata, themes or commands. Check the screens in a daemon with no other plugin.
 - A change that goes through `ticketApi` tells open screens by itself (`server/changes.ts`).
 - In dialogs, fields, switches and buttons share both edges: use `client/kit.tsx`, since the `Settings*` components of Paseo bring the padding of a settings card. Actions have one shape, pills are for choices.
+- An error stays where it happened (`Problem`, or a field's `error`) and says what to do next; a toast is only for what went well. The main button of a dialog names its action.
+- What the user typed or picked outlives a closed dialog and a left screen: `useKept` in `client/kept.ts`. Cancel and success forget it.
+- A page's `Heading` takes the focus when it opens, and the list gives it back to the ticket the user came from.
 - Client code uses React Native only, no DOM. Every text is in both files of `client/locales/`.
 - The moves in `client/actions.ts` follow the ticket server's rules, which decide in the end.
 - Run `npm run typecheck` and `npm test`. Contracts of Paseo: https://paseo.sh/docs/reference/plugins.md.

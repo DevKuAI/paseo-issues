@@ -1,10 +1,10 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { Modal, useToast } from "@getpaseo/plugin/client/ui";
+import { Modal } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { type Result, archiveWork, pushWork } from "../shared/contracts";
-import { Button, type Styles } from "./kit";
+import { Button, Heading, Problem, type Styles } from "./kit";
 import { useWords } from "./messages";
 
 const SHOWN = 30;
@@ -18,7 +18,9 @@ export function WorkSection(props: { styles: Styles; target: { server: string; i
   const pushing = work.push?.state === "running";
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{t("work.title")}</Text>
+      <Heading styles={styles} level={2}>
+        {t("work.title")}
+      </Heading>
       <Text style={styles.muted}>{work.merged ? t("work.nothing", { branch, base }) : t("work.branch", { branch, base })}</Text>
       {work.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: work.uncommitted.length })}</Text> : null}
       <Lines styles={styles} all={work.uncommitted} show={(path) => path} />
@@ -39,18 +41,23 @@ export function WorkSection(props: { styles: Styles; target: { server: string; i
   );
 }
 
-/** The first few of a list, or `whole` where the user agrees to every one of them. */
+/** The first few of a list and the rest on request, or `whole` where the user agrees to every one of them. */
 function Lines<Item>({ styles, all, show, whole }: { styles: Styles; all: readonly Item[]; show(item: Item): string; whole?: boolean }) {
   const { t } = useWords();
+  const [open, setOpen] = useState(false);
   if (!all.length) return null;
   return (
     <View>
-      {(whole ? all : all.slice(0, SHOWN)).map((item, index) => (
+      {(whole || open ? all : all.slice(0, SHOWN)).map((item, index) => (
         <Text key={index} style={styles.muted}>
           {show(item)}
         </Text>
       ))}
-      {!whole && all.length > SHOWN ? <Text style={styles.muted}>{t("work.more", { count: all.length - SHOWN })}</Text> : null}
+      {!whole && all.length > SHOWN ? (
+        <View style={[styles.row, { paddingTop: 8 }]}>
+          <Button styles={styles} expanded={open} label={open ? t("work.less") : t("work.more", { count: all.length })} onPress={() => setOpen(!open)} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -62,13 +69,11 @@ function AskModal(props: { styles: Styles; target: { server: string; id: number 
   const { branch, base, head, baseHead } = work;
   const commits = work.unpushed ?? [];
   const { t, problem } = useWords();
-  const toast = useToast();
   const push = useRpc(pushWork);
   const archive = useRpc(archiveWork);
   const send = useMutation({
     mutationFn: (): Promise<unknown> => (what === "push" ? push({ ...target, branch, head, base, baseHead }) : archive({ ...target, branch, head, base })),
     onSuccess: props.onClose,
-    onError: (error) => toast.error(problem(error)),
     onSettled: props.onChanged,
   });
   const label = what === "push" ? t("work.push", { base }) : t("work.archive");
@@ -77,6 +82,7 @@ function AskModal(props: { styles: Styles; target: { server: string; id: number 
       <Modal.Content>
         <Text style={styles.text}>{what === "push" ? t("work.pushAsk", { count: commits.length, base }) : t("work.archiveAsk", { branch, base })}</Text>
         {what === "push" ? <Lines styles={styles} all={commits} show={({ id, subject }) => `${id} ${subject}`} whole /> : null}
+        <Problem styles={styles} text={send.error ? problem(send.error) : null} />
         <View style={styles.row}>
           <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : label} disabled={send.isPending} onPress={() => send.mutate()} />
           <Button styles={styles} label={t("cancel")} onPress={props.onClose} />

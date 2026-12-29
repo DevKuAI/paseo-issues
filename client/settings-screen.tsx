@@ -44,7 +44,6 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       // Nothing read from the last server or account stays.
       void queries.resetQueries({ queryKey: QUERY_KEY });
     },
-    onError: (error) => toast.error(problem(error)),
   });
   const save = async (change: Partial<Preferences>) => {
     if (settings.status !== "ready") return;
@@ -68,7 +67,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           <SettingsAction
             label={t("settings.account")}
             hint={me?.name}
-            error={error ? problem(error) : undefined}
+            error={connect.error ? problem(connect.error) : error ? problem(error) : undefined}
             actionLabel={connect.isPending ? t("settings.saving") : t("settings.save")}
             disabled={connect.isPending}
             onPress={() => connect.mutate()}

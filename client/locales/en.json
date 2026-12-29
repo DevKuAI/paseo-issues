@@ -5,12 +5,12 @@
     "label": "Show",
     "mine": "Mine",
     "all": "All",
-    "free": "Unclaimed"
+    "free": "To claim"
   },
   "status": {
     "triage": "To triage",
     "ready": "Ready",
-    "working": "In progress",
+    "working": "Working",
     "needs_info": "Needs info",
     "review": "To review",
     "accepted": "To release",
@@ -62,7 +62,7 @@
     "start": "Start with an agent",
     "accept": "Mark ready",
     "submit": "Submit for review",
-    "done": "Live",
+    "done": "Mark as live",
     "return": "Send back",
     "release": "Put back",
     "reopen": "Reopen",
@@ -85,7 +85,6 @@
     "publicHint": "The system that submitted the ticket gets this text.",
     "optional": "Note (optional)"
   },
-  "send": "Send",
   "cancel": "Cancel",
   "sending": "Sending…",
   "start": {
@@ -99,6 +98,7 @@
     "instructions": "Instructions (optional)",
     "instructionsHint": "Added to the ticket's text in the first message.",
     "starting": "Starting…",
+    "go": "Start",
     "noChoice": "Choose a profile or a model.",
     "nothing": "This host has no provider that is ready. Set one up in Paseo's settings, then try again.",
     "continue": "Carry on from the handover",
@@ -138,20 +138,20 @@
   "error": {
     "not_connected": "Connect to your ticket server in the plugin's settings first.",
     "bad_url": "Enter a full address that starts with https://.",
-    "bad_token": "The server does not accept the token. It may have been revoked.",
+    "bad_token": "The server does not accept the token. It may have been revoked. Make a new one on the ticket server and enter it in the plugin's settings.",
     "service_token": "This token belongs to a connected system. Use your own.",
     "token_needed": "Enter a token for this server.",
-    "unreachable": "The ticket server cannot be reached.",
+    "unreachable": "The ticket server cannot be reached. Check your network and the server address in the plugin's settings, then try again.",
     "not_a_ticket_server": "This address does not answer like a ticket server. Check it, and that the plugin is up to date.",
     "no_local_project": "No folder on this host is set for this project. Choose one in the plugin's settings.",
-    "already_starting": "This ticket is being started already.",
+    "already_starting": "This ticket is being started already. Wait a moment: the session will show in the ticket.",
     "not_startable": "Only a ready ticket, or one you are already working on, can be started. Refresh and look again.",
     "other_server": "This ticket is on another server than the connected one. Go back to the list.",
     "no_model": "This profile or model is not available on this host. Choose another.",
     "no_base_branch": "The project's default branch does not exist in this repository. Check it on the ticket server, or start in the project folder.",
     "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder.",
     "no_work_branch": "The branch this ticket was handed over with is not on origin. Ask your colleague to push it, or start without it.",
-    "no_session": "There is no session for this ticket on this host.",
+    "no_session": "There is no session for this ticket on this host. Refresh, or start one.",
     "agent_busy": "The session is still running. Wait until it is done.",
     "work_changed": "The work on this host has changed since. Look at it again, then repeat the step.",
     "not_on_base": "The project's folder is not on its default branch. Switch to it, then merge again.",
@@ -202,7 +202,8 @@
     "nothing": "{{base}} on this host has all commits of {{branch}}.",
     "uncommitted_one": "{{count}} changed file is not committed and will not be merged.",
     "uncommitted_other": "{{count}} changed files are not committed and will not be merged.",
-    "more": "and {{count}} more",
+    "more": "Show all {{count}}",
+    "less": "Show fewer",
     "binary": "binary",
     "merge": "Merge into {{base}}",
     "mergeHint": "On this host only. Nothing is pushed.",
@@ -246,6 +247,8 @@
   "waiting_other": "Tickets, {{count}} waiting for you",
   "openTickets": "Open tickets",
   "search": "Search tickets",
+  "filter": "Filter",
+  "filterBy": "Filter: {{what}}",
   "clearFilters": "Clear filters",
   "showAll": "Show all",
   "anyStatus": "Open",
@@ -262,7 +265,7 @@
   "guide": {
     "title": "What is where",
     "list": "Tickets",
-    "listHint": "In the sidebar. \"Mine\" are assigned to you, \"Unclaimed\" have nobody yet, \"All\" is everything you may see, ended ones too. Search, and filter by status and project.",
+    "listHint": "In the sidebar. \"Mine\" are assigned to you, \"To claim\" have nobody yet, \"All\" is everything you may see, ended ones too. Search, and filter by status and project.",
     "work": "Have an agent work on it",
     "workHint": "The play button in the list, or in a ticket. Choose an agent profile or a model. Starting takes the ticket.",
     "review": "Review",
@@ -276,5 +279,17 @@
     "data": "Data",
     "dataHint": "Your address and token stay on this computer, in ~/.paseo/plugin-data/paseo-issues."
   },
-  "truncatedClosed": "Only the last 500 are shown."
+  "truncatedClosed": "Only the last 500 are shown.",
+  "done": {
+    "moved": "#{{id}} is now \"{{status}}\"",
+    "commented": "Commented on #{{id}}",
+    "assigned": "#{{id}} assigned to {{name}}",
+    "unassigned": "#{{id}} is free to claim again",
+    "created": "#{{id}} created"
+  },
+  "welcome": {
+    "title": "Connect your ticket server",
+    "text": "Then you can see and assign tickets here, have an agent work on them and review the result. You need the server's address and a token, which you make there under My tokens.",
+    "connect": "Open settings"
+  }
 }

@@ -73,19 +73,19 @@ function Overview(props: PluginSidebarItemProps & { counts: Counts | null; total
   const shown = currentScreen?.screenId === "tickets" ? (currentScreen.params ?? {}) : null;
   const height = layout.compact ? 44 : 32;
   return (
-    <View style={{ marginHorizontal: layout.compact ? 2 : 8, marginVertical: 4, padding: 8, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface1 }}>
+    <View style={{ marginHorizontal: layout.compact ? 2 : 8, marginVertical: 4, paddingVertical: 8, paddingHorizontal: 4, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface1 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={props.name}
         accessibilityState={{ selected: shown !== null }}
         onPress={() => openScreen({ screenId: "tickets" })}
-        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: height, paddingHorizontal: 6, borderRadius: 8, backgroundColor: hovered ? c.surface2 : undefined })}
+        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: height, paddingHorizontal: 10, borderRadius: 8, backgroundColor: hovered ? c.surface2 : undefined })}
       >
         <Icon name="Ticket" size={15} color={shown ? c.foreground : c.foregroundMuted} />
         <Text style={{ flex: 1, color: c.foreground, fontSize: base, fontWeight: shown ? "600" : "500" }}>{t("tickets")}</Text>
         {total ? <Text style={{ color: c.foregroundMuted, fontSize: sm, fontVariant: ["tabular-nums"] }}>{total}</Text> : null}
       </Pressable>
-      <View role="group" aria-label={t("tickets")} style={{ flexDirection: "row", gap: 2 }}>
+      <View role="group" aria-label={t("tickets")} style={{ flexDirection: "row" }}>
         {CELLS.map(({ scope, status, alert }) => {
           const count = !counts ? null : status ? (counts.mine[status] ?? 0) : counts.free;
           const active = shown?.scope === scope && shown.status === status;
@@ -98,10 +98,10 @@ function Overview(props: PluginSidebarItemProps & { counts: Counts | null; total
               accessibilityState={{ selected: active }}
               // A new `at` sets the filter again even when the list is already open.
               onPress={() => openScreen({ screenId: "tickets", params: { scope, ...(status ? { status } : {}), at: String(Date.now()) } })}
-              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexBasis: 0, flexGrow: 1, minHeight: 44, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 8, backgroundColor: active || hovered ? c.surface2 : undefined })}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexBasis: 0, flexGrow: 1, minHeight: 44, paddingVertical: 4, alignItems: "center", gap: 2, borderRadius: 8, backgroundColor: active || hovered ? c.surface2 : undefined })}
             >
               <Text style={{ color: !count ? c.foregroundMuted : alert ? c.statusWarning : c.foreground, fontSize: base, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{count ?? "–"}</Text>
-              <Text numberOfLines={1} style={{ color: c.foregroundMuted, fontSize: sm }}>
+              <Text numberOfLines={2} style={{ color: c.foregroundMuted, fontSize: sm, textAlign: "center" }}>
                 {label}
               </Text>
             </Pressable>

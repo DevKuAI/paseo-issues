@@ -1,10 +1,11 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { type Me, type Ticket, assignTicket, prepareHandover, writeHandover } from "../shared/contracts";
-import { Button, NoteInput, Options, type Styles, Switch } from "./kit";
+import { forget, useKept } from "./kept";
+import { Button, Field, Options, Problem, type Styles, Switch } from "./kit";
 import { useWords } from "./messages";
 
 const NOBODY = "0";
@@ -24,29 +25,32 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
     retry: false,
   });
   const [to, setTo] = useState("");
-  const [note, setNote] = useState("");
+  const draftKey = `assign:${server}#${ticket.id}`;
+  const [note, setNote] = useKept(draftKey, "");
   const [withWork, setWithWork] = useState(true);
   const [missing, setMissing] = useState(false);
+  const first = useRef<View>(null);
 
   const { people = [], work = null, canWrite = false, draft = null } = prepared.data ?? {};
   const writing = draft?.state === "writing";
   // The note lands in the field once, for the user to correct; it is not put over what they typed since.
   const [asked, setAsked] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!asked || writing || !draft) return;
     setAsked(false);
     if (draft.state === "written") setNote((typed) => (typed.trim() ? `${typed.trim()}\n\n${draft.text}` : draft.text));
-    else toast.error(t("assign.writeFailed"));
-  }, [asked, writing, draft, toast, t]);
+    else setFailed(true);
+  }, [asked, writing, draft, setNote]);
 
   const ask = useRpc(writeHandover);
   const write = useMutation({
+    onMutate: () => setFailed(false),
     mutationFn: () => ask(target),
     onSuccess: async () => {
       await prepared.refetch();
       setAsked(true);
     },
-    onError: (error) => toast.error(problem(error)),
   });
 
   const toSomeone = to !== "" && to !== NOBODY;
@@ -55,12 +59,19 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
   const give = useRpc(assignTicket);
   const send = useMutation({
     mutationFn: () => give({ ...target, userId: to === NOBODY ? null : Number(to), note: note.trim(), push }),
-    onSuccess: props.onDone,
-    onError: (error) => {
-      toast.error(problem(error));
-      void prepared.refetch();
+    onSuccess: () => {
+      forget(draftKey);
+      const name = people.find(({ id }) => id === Number(to))?.name;
+      toast.show(name ? t("done.assigned", { id: ticket.id, name }) : t("done.unassigned", { id: ticket.id }), { variant: "success" });
+      props.onDone();
     },
+    onError: () => void prepared.refetch(),
   });
+  const submit = () => {
+    if (to) return send.mutate();
+    setMissing(true);
+    first.current?.focus();
+  };
   const others = people.filter(({ id }) => id !== ticket.assignee?.id);
   return (
     <Modal title={t("assign.title", { id: ticket.id })} open onOpenChange={(open) => !open && props.onClose()}>
@@ -70,6 +81,8 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
         <Options
           styles={styles}
           label={t("assign.to")}
+          firstRef={first}
+          error={missing ? t("assign.choose") : null}
           value={to}
           options={[
             ...others.map(({ id, name }) => ({ label: id === props.me.id ? t("assign.me", { name }) : name, value: String(id) })),
@@ -80,13 +93,13 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
             setMissing(false);
           }}
         />
-        {missing ? <Text style={styles.danger}>{t("assign.choose")}</Text> : null}
-        <NoteInput styles={styles} label={t("assign.note")} value={note} onChange={setNote} hint={t("assign.noteHint")} />
+        <Field styles={styles} label={t("assign.note")} value={note} onChange={setNote} hint={t("assign.noteHint")} />
         {canWrite ? (
           <View style={styles.row}>
             <Button styles={styles} label={writing || write.isPending ? t("assign.writing") : t("assign.write")} disabled={writing || write.isPending} onPress={() => write.mutate()} />
           </View>
         ) : null}
+        <Problem styles={styles} text={failed ? t("assign.writeFailed") : write.error ? problem(write.error) : null} />
         {work && toSomeone ? (
           <>
             <Switch
@@ -99,15 +112,23 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
             {blocked ? <Text style={styles.danger}>{t("assign.uncommitted", { count: work.uncommitted })}</Text> : null}
           </>
         ) : null}
+        <Problem styles={styles} text={send.error ? problem(send.error) : null} />
         <View style={styles.row}>
           <Button
             styles={styles}
             kind="primary"
             label={send.isPending ? t("sending") : push ? t("assign.sendPush") : t("assign.send")}
             disabled={send.isPending || writing || blocked || prepared.isPending}
-            onPress={() => (to ? send.mutate() : setMissing(true))}
+            onPress={submit}
           />
-          <Button styles={styles} label={t("cancel")} onPress={props.onClose} />
+          <Button
+            styles={styles}
+            label={t("cancel")}
+            onPress={() => {
+              forget(draftKey);
+              props.onClose();
+            }}
+          />
         </View>
       </Modal.Content>
     </Modal>

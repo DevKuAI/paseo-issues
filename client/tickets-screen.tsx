@@ -6,7 +6,8 @@ import { Pressable, Text, View } from "react-native";
 import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, watchTickets } from "../shared/contracts";
 import { canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
-import { Button, IconButton, Options, type Styles, Tabs, shortTime, useStacked, useStyles } from "./kit";
+import { keep, take, useKept } from "./kept";
+import { Button, Heading, IconButton, Options, type Styles, Tabs, Trouble, useFocus, useStacked, useStyles } from "./kit";
 import { answer, useWords } from "./messages";
 import { NewTicketModal, type Origin } from "./new-ticket";
 import { TicketDetail } from "./ticket-detail";
@@ -15,24 +16,28 @@ export const QUERY_KEY = ["paseo-issues"];
 
 const SCOPE_ICONS: Record<Scope, string> = { mine: "CircleUser", free: "Inbox", all: "Layers" };
 
-type Filters = { scope: Scope; status: Status | null; project: string | null; search: string };
+/** `at` is the press on the sidebar that set them. */
+type Filters = { scope: Scope; status: Status | null; project: string | null; search: string; at?: string };
 const NO_FILTERS: Filters = { scope: "mine", status: null, project: null, search: "" };
 const ended = (status: Status | null) => CLOSED.find((item) => item === status) ?? null;
 
-/** One screen for the list and a ticket, so that going back finds the list as it was left. */
+/** The ticket the user went to from the list, for the list to go on from there. */
+const LEFT_FOR = "left-for";
+
+/** The list, or with an id in its params a ticket. */
 export function TicketsScreen(props: PluginScreenProps & { openSettings(): void }) {
   const { params } = props;
   const { stacked, onLayout } = useStacked(props.layout.compact);
   const styles = useStyles(props.theme, stacked);
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filters, setFilters] = useKept("filters", NO_FILTERS);
   const queries = useQueryClient();
   useSubscription(watchTickets, {}, () => void queries.invalidateQueries({ queryKey: QUERY_KEY }));
   // The sidebar opens the list on one of its counts; `at` is another one for each press, which sets it again.
   const scope = SCOPES.find((item) => item === params.scope);
   const status = OPEN.find((item) => item === params.status) ?? null;
   useEffect(() => {
-    if (scope) setFilters({ ...NO_FILTERS, scope, status });
-  }, [scope, status, params.at]);
+    if (scope && params.at !== filters.at) setFilters({ ...NO_FILTERS, scope, status, at: params.at });
+  }, [scope, status, params.at, filters.at, setFilters]);
 
   const id = Number(params.id);
   const { server } = params;
@@ -58,7 +63,22 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const trouble = list.error ?? list.data?.refused;
   const [creating, setCreating] = useState(false);
   const [assigning, setAssigning] = useState<Ticket | null>(null);
-  const origin: Origin | null = params.draftFrom ? { agentId: params.draftFrom } : params.create ? { given: params.create } : creating ? {} : null;
+  // Opening another screen leaves this one alive behind it, params and all: it has to know that its dialog is over.
+  const asked = params.draftFrom ?? params.create;
+  const [settled, setSettled] = useState<string | undefined>();
+  if (!asked && settled) setSettled(undefined);
+  const origin: Origin | null = asked && asked !== settled ? { agentId: params.draftFrom } : creating ? {} : null;
+  const closeNew = () => {
+    setCreating(false);
+    setSettled(asked);
+  };
+  const [filtering, setFiltering] = useState(false);
+  const [leftFor] = useState(() => take(LEFT_FOR));
+  // The focus goes there once: a search must not lose it when the ticket comes and goes.
+  const [returned, setReturned] = useState(leftFor === undefined);
+  useEffect(() => {
+    if (data) setReturned(true);
+  }, [data]);
 
   const all = data?.tickets;
   const me = data?.me;
@@ -79,23 +99,30 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   // Open and ended tickets are read apart, so only what is shown can be counted.
   const counted = (status: Status, label: string) => (Boolean(ended(status)) === Boolean(closed) && (!closed || status === closed) ? `${label} ${scoped.filter((ticket) => ticket.status === status).length}` : label);
   const filtered = filters.status !== null || project !== null || Boolean(keyword);
-  const open = (ticket: Ticket, more: Record<string, string> = {}) => props.openScreen({ screenId: "tickets", params: { server: data?.server ?? "", id: String(ticket.id), ...more } });
+  const open = (ticket: Ticket, more: Record<string, string> = {}) => {
+    keep(LEFT_FOR, ticket.id);
+    props.openScreen({ screenId: "tickets", params: { server: data?.server ?? "", id: String(ticket.id), ...more } });
+  };
+  const back = visible.findIndex(({ id }) => id === leftFor);
+  const chosen = [filters.status && word("status", filters.status), projects.find(({ value }) => value === project)?.label].filter(Boolean).join(" · ");
 
   const header = data ? (
     <>
       <View style={styles.filters}>
-        <Options
-          styles={styles}
-          hideLabel
-          label={t("column.status")}
-          value={filters.status ?? "any"}
-          options={[
-            { value: "any" as const, label: closed ? t("anyStatus") : `${t("anyStatus")} ${scoped.length}` },
-            ...(filters.scope === "free" ? (["triage", "ready"] as const) : [...OPEN, ...CLOSED]).map((value) => ({ value, label: counted(value, word("status", value)) })),
-          ]}
-          onChange={(value) => setFilters({ status: value === "any" ? null : value })}
-        />
-        {projects.length > 1 ? (
+        {stacked && !filtering ? null : (
+          <Options
+            styles={styles}
+            hideLabel
+            label={t("column.status")}
+            value={filters.status ?? "any"}
+            options={[
+              { value: "any" as const, label: closed ? t("anyStatus") : `${t("anyStatus")} ${scoped.length}` },
+              ...(filters.scope === "free" ? (["triage", "ready"] as const) : [...OPEN, ...CLOSED]).map((value) => ({ value, label: counted(value, word("status", value)) })),
+            ]}
+            onChange={(value) => setFilters({ status: value === "any" ? null : value })}
+          />
+        )}
+        {projects.length > 1 && (!stacked || filtering) ? (
           <Options
             styles={styles}
             hideLabel
@@ -130,9 +157,24 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
 
   // Of the open ones: while ended tickets are shown, those are not at hand.
   const waiting = (scope: Scope) => (closed || !me ? undefined : (all ?? []).filter((ticket) => inScope(ticket, scope, me)).length);
+  if (trouble === "not_connected") {
+    return (
+      <View style={styles.welcome}>
+        <Heading styles={styles} level={1}>
+          {t("welcome.title")}
+        </Heading>
+        <Text style={styles.text}>{t("welcome.text")}</Text>
+        <View style={styles.row}>
+          <Button styles={styles} kind="primary" label={t("welcome.connect")} onPress={props.openSettings} />
+        </View>
+      </View>
+    );
+  }
   return (
     <>
       <Tabs
+        // The ticket the user comes back from may no longer be in the list.
+        takeFocus={!returned && Boolean(data) && back < 0}
         styles={styles}
         label={t("scope.label")}
         value={filters.scope}
@@ -148,13 +190,16 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
           placeholder={t("search")}
           placeholderTextColor={styles.colors.muted}
         />
-        <Button styles={styles} kind="primary" label={`＋ ${t("action.create")}`} disabled={!data} onPress={() => setCreating(true)} />
+        <View style={styles.row}>
+          <Button styles={styles} kind="primary" label={`＋ ${t("action.create")}`} disabled={!data} onPress={() => setCreating(true)} />
+          {stacked && data ? <Button styles={styles} expanded={filtering} label={chosen ? t("filterBy", { what: chosen }) : t("filter")} onPress={() => setFiltering(!filtering)} /> : null}
+        </View>
       </View>
       {trouble ? (
         <View style={[styles.bar, { paddingTop: 0 }]}>
-          <Text style={[styles.danger, styles.grow]}>{problem(trouble)}</Text>
-          <Button styles={styles} label={t("retry")} disabled={list.isFetching} onPress={() => void list.refetch()} />
-          <Button styles={styles} label={t("openSettings")} onPress={props.openSettings} />
+          <View style={styles.grow}>
+            <Trouble styles={styles} text={problem(trouble)} busy={list.isFetching} onRetry={() => void list.refetch()} openSettings={props.openSettings} />
+          </View>
         </View>
       ) : null}
       <FlatList
@@ -162,7 +207,8 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
         contentContainerStyle={styles.list}
         data={visible}
         keyExtractor={(item) => String(item.id)}
-        initialNumToRender={20}
+        // Down to the ticket to go on from, which scrolls into view with the focus.
+        initialNumToRender={Math.max(20, back + 1)}
         ListHeaderComponent={header}
         ListEmptyComponent={nothing}
         renderItem={({ item, index }) => (
@@ -174,6 +220,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             startable={Boolean(me && canStart(item, me))}
             first={stacked && index === 0}
             last={index === visible.length - 1}
+            takeFocus={!returned && index === back}
             onOpen={() => open(item)}
             onAssign={() => setAssigning(item)}
             onStart={() => open(item, { start: "1" })}
@@ -196,15 +243,15 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
       ) : null}
       {origin ? (
         <NewTicketModal
-          key={params.draftFrom ?? params.create}
+          key={asked}
           styles={styles}
           origin={origin}
           onClose={() => {
-            setCreating(false);
-            if (params.draftFrom || params.create) props.openScreen({ screenId: "tickets" });
+            closeNew();
+            if (asked) props.openScreen({ screenId: "tickets" });
           }}
           onCreated={({ server, id }) => {
-            setCreating(false);
+            closeNew();
             void queries.invalidateQueries({ queryKey: QUERY_KEY });
             props.openScreen({ screenId: "tickets", params: { server, id: String(id) } });
           }}
@@ -225,13 +272,16 @@ function Row(props: {
   startable: boolean;
   first: boolean;
   last: boolean;
+  takeFocus: boolean;
   onOpen(): void;
   onStart(): void;
   onAssign(): void;
   openAgent?: (agentId: string) => void;
 }) {
   const { styles, stacked, ticket, openAgent } = props;
-  const { t, word } = useWords();
+  const { t, word, when } = useWords();
+  const about = `#${ticket.id}`;
+  const link = useFocus<View>(props.takeFocus);
   const sessions = useAgents({ where: (agent) => agent.labels[TICKET_LABEL] === props.label, orderBy: ["lastActivityAt", "desc"] });
   const high = urgency(ticket);
   return (
@@ -241,7 +291,7 @@ function Row(props: {
           <Text style={styles.small}>{word("status", ticket.status)}</Text>
           {sessions[0] ? <SessionState styles={styles} session={sessions[0]} /> : null}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`#${ticket.id} ${ticket.title}`} onPress={props.onOpen} style={styles.colTicket}>
+        <Pressable ref={link} accessibilityRole="button" accessibilityLabel={`#${ticket.id} ${ticket.title}`} onPress={props.onOpen} style={styles.colTicket}>
           <Text style={styles.title} numberOfLines={2}>
             {high ? <Text style={high > 1 ? styles.danger : styles.warning}>{word("priority", ticket.priority)} </Text> : null}
             <Text style={styles.number}>#{ticket.id} </Text>
@@ -259,22 +309,22 @@ function Row(props: {
             {ticket.assignee?.name ?? t("unassigned")}
           </Text>
         </View>
-        <Text style={[styles.number, styles.colUpdated]}>{shortTime(ticket.updated_at)}</Text>
+        <Text style={[styles.number, styles.colUpdated]}>{when(ticket.updated_at)}</Text>
         <View style={styles.colActions}>
           {/* With a session on it, another is started from the ticket, where the user sees the first. */}
-          {props.startable && !(ticket.status === "working" && sessions[0]) ? <IconButton styles={styles} showLabel={stacked} icon="Play" label={t("action.start")} onPress={props.onStart} /> : null}
-          <IconButton styles={styles} showLabel={stacked} icon="UserPlus" label={t("action.assign")} onPress={props.onAssign} />
-          {sessions[0] && openAgent ? <SessionButton styles={styles} showLabel={stacked} session={sessions[0]} openAgent={openAgent} /> : null}
+          {props.startable && !(ticket.status === "working" && sessions[0]) ? <IconButton styles={styles} showLabel={stacked} icon="Play" label={t("action.start")} about={about} onPress={props.onStart} /> : stacked ? null : <View style={styles.noAction} />}
+          <IconButton styles={styles} showLabel={stacked} icon="UserPlus" label={t("action.assign")} about={about} onPress={props.onAssign} />
+          {sessions[0] && openAgent ? <SessionButton styles={styles} showLabel={stacked} about={about} session={sessions[0]} openAgent={openAgent} /> : null}
         </View>
       </View>
     </View>
   );
 }
 
-function SessionButton(props: { styles: Styles; showLabel: boolean; session: AgentRef; openAgent(agentId: string): void }) {
+function SessionButton(props: { styles: Styles; showLabel: boolean; about: string; session: AgentRef; openAgent(agentId: string): void }) {
   const { t } = useWords();
   const id = useAgent(props.session, (agent) => agent.id);
-  return id ? <IconButton styles={props.styles} showLabel={props.showLabel} icon="MessageSquare" label={t("openSession")} onPress={() => props.openAgent(id)} /> : null;
+  return id ? <IconButton styles={props.styles} showLabel={props.showLabel} icon="MessageSquare" label={t("openSession")} about={props.about} onPress={() => props.openAgent(id)} /> : null;
 }
 
 /** What the user should know of the session without opening it: that it works, failed or waits for a permission. */

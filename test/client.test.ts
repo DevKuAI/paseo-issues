@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { actionsFor, canStart } from "../client/actions";
+import { forget, keep, take } from "../client/kept";
 import { answer } from "../client/messages";
+import { demote, shortTime } from "../client/text";
 import { started } from "./fixtures";
 import en from "../client/locales/en.json";
 import zhCN from "../client/locales/zh-CN.json";
@@ -46,6 +48,25 @@ test("the work is of whoever started last, wherever the ticket went since", () =
   expect(isWorkOf({ events: [started(me), started(ben, 2)] }, me)).toBe(false);
   expect(isWorkOf({ events: [started(me), started(ben, 2), started(me, 3)] }, me)).toBe(true);
   expect(isWorkOf({ events: [] }, me)).toBe(false);
+});
+
+test("a draft is forgotten with all its parts, and no other", () => {
+  keep("new:own:title", "A");
+  keep("new:own:content", "B");
+  keep("new:agent:title", "C");
+  forget("new:own:");
+  expect([take("new:own:title"), take("new:own:content"), take("new:agent:title"), take("new:agent:title")]).toEqual([undefined, undefined, "C", undefined]);
+});
+
+test("headings of a ticket stay below those of the page, and code is left alone", () => {
+  expect(demote("# One\n\n##### Five\n#tag\n```sh\n# a comment\n```\n## Two")).toBe("##### One\n\n##### Five\n#tag\n```sh\n# a comment\n```\n##### Two");
+});
+
+test("a time says its year only when it is not this one", () => {
+  const now = new Date("2027-01-02T10:00:00");
+  expect(shortTime("2027-01-01T09:05:00", "zh-CN", now)).toBe("1月1日 09:05");
+  expect(shortTime("2026-12-29T09:05:00", "zh-CN", now)).toBe("2026年12月29日 09:05");
+  expect(shortTime("2026-12-29T09:05:00", "en", now)).toContain("2026");
 });
 
 /** An error as the app gets it from a handler of the daemon. */

@@ -1,16 +1,16 @@
 import { useRpc, useSettings } from "@getpaseo/plugin/client";
-import { Modal, useToast } from "@getpaseo/plugin/client/ui";
+import { Modal } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type Ticket, listChoices, preferences, startTicket } from "../shared/contracts";
-import { Button, NoteInput, Options, type Styles, Switch, webAria } from "./kit";
+import { forget, useKept } from "./kept";
+import { Button, Field, Options, Problem, type Styles, Switch, webOnly } from "./kit";
 import { useWords } from "./messages";
 
 export function StartModal(props: { styles: Styles; server: string; ticket: Ticket; localPath: string; onClose(): void; onStarted(agentId: string): void }) {
   const { styles, ticket } = props;
   const { t, problem } = useWords();
-  const toast = useToast();
   const settings = useSettings(preferences);
   const saved = settings.status === "ready" ? settings.values : null;
   const load = useRpc(listChoices);
@@ -18,7 +18,10 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
   const [picked, setPicked] = useState<string | null>(null);
   const [worktreePicked, setWorktree] = useState<boolean | null>(null);
   const [continueWork, setContinue] = useState(true);
-  const [instructions, setInstructions] = useState("");
+  const draft = `start:${props.server}#${ticket.id}`;
+  const [instructions, setInstructions] = useKept(draft, "");
+  const [missing, setMissing] = useState(false);
+  const first = useRef<View>(null);
   /** The list of models is long: it is open only while the user picks from it. */
   const [listing, setListing] = useState(false);
   // The same for every try from this dialog: when only the answer got lost, trying again finds the session.
@@ -32,17 +35,26 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
   const run = useRpc(startTicket);
   const start = useMutation({
     mutationFn: async () => {
-      if (!choice) throw new Error(t("start.noChoice"));
+      if (!choice) throw new Error("no_model");
       return run({ server: props.server, id: ticket.id, requestId, choiceId: choice.id, worktree, continueWork, instructions });
     },
     onSuccess: ({ agentId }) => {
       if (settings.status === "ready" && choice && choice.id !== settings.values.lastChoice) {
         void settings.save({ ...settings.values, lastChoice: choice.id }, settings.revision);
       }
+      forget(draft);
       props.onStarted(agentId);
     },
-    onError: (error) => toast.error(problem(error)),
   });
+  const pick = (id: string) => {
+    setPicked(id);
+    setMissing(false);
+  };
+  const submit = () => {
+    if (choice) return start.mutate();
+    setMissing(true);
+    first.current?.focus();
+  };
   return (
     <Modal title={t("start.title", { id: ticket.id })} open onOpenChange={(open) => !open && props.onClose()}>
       <Modal.Content>
@@ -57,21 +69,23 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
         {profiles.length ? (
           <View role="group" aria-label={t("start.profile")} style={{ gap: 8 }}>
             <Text style={styles.muted}>{t("start.profile")}</Text>
-            {profiles.map((item) => {
+            {profiles.map((item, index) => {
               const active = item.id === choice?.id;
               return (
                 <Pressable
                   key={item.id}
+                  ref={index ? undefined : first}
                   accessibilityRole="button"
                   accessibilityLabel={item.label}
                   accessibilityState={{ selected: active }}
-                  {...webAria({ "aria-pressed": active })}
-                  onPress={() => setPicked(item.id)}
+                  {...webOnly({ "aria-pressed": active })}
+                  onPress={() => pick(item.id)}
                   style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, hovered && styles.hover, active && styles.optionActive]}
                 >
                   <Text style={[styles.title, active && styles.chipActiveText]}>{item.label}</Text>
                   {item.notes ? (
-                    <Text style={styles.muted} numberOfLines={2}>
+                    // The chosen one shows its notes in full.
+                    <Text style={styles.muted} numberOfLines={active ? undefined : 2}>
                       {item.notes}
                     </Text>
                   ) : null}
@@ -91,10 +105,11 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
               <Options
                 styles={styles}
                 label={t("start.model")}
+                firstRef={profiles.length ? undefined : first}
                 value={choice?.id ?? null}
                 options={models.map(({ id, label }) => ({ value: id, label }))}
                 onChange={(id) => {
-                  setPicked(id);
+                  pick(id);
                   setListing(false);
                 }}
               />
@@ -115,10 +130,18 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
           <Text style={styles.muted}>{t(worktree ? "start.worktreeOf" : "start.in", { path: props.localPath })}</Text>
         </View>
         {worktree && ticket.branch ? <Switch styles={styles} label={t("start.continue")} hint={t("start.continueHint", { branch: ticket.branch })} value={continueWork} onChange={setContinue} /> : null}
-        <NoteInput styles={styles} label={t("start.instructions")} value={instructions} onChange={setInstructions} hint={t("start.instructionsHint")} />
+        <Field styles={styles} label={t("start.instructions")} value={instructions} onChange={setInstructions} hint={t("start.instructionsHint")} />
+        <Problem styles={styles} text={missing ? t("start.noChoice") : start.error ? problem(start.error) : null} />
         <View style={styles.row}>
-          <Button styles={styles} kind="primary" label={start.isPending ? t("start.starting") : choice ? t("start.goWith", { name: choice.label }) : t("start.noChoice")} disabled={start.isPending || !choice} onPress={() => start.mutate()} />
-          <Button styles={styles} label={t("cancel")} onPress={props.onClose} />
+          <Button styles={styles} kind="primary" label={start.isPending ? t("start.starting") : choice ? t("start.goWith", { name: choice.label }) : t("start.go")} disabled={start.isPending || !all.length} onPress={submit} />
+          <Button
+            styles={styles}
+            label={t("cancel")}
+            onPress={() => {
+              forget(draft);
+              props.onClose();
+            }}
+          />
         </View>
       </Modal.Content>
     </Modal>
