@@ -1,16 +1,19 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { ticketApi } from "./server/api";
 import { changed, onChange } from "./server/changes";
-import { fail, normalizeUrl, readConnection, requireConnection, writeConnection } from "./server/connection";
+import { type Connection, fail, normalizeUrl, readConnection, requireConnection, suggestedUrl, writeConnection } from "./server/connection";
 import { askForNote, assign, prepare } from "./server/handover";
+import { begin, poll } from "./server/login";
 import { localPath, matchedPath } from "./server/projects";
 import { draftFrom, forgetDraft, readDraft } from "./server/new-ticket";
 import { type Paseo, choices, sessionsOf, ticketOf } from "./server/sessions";
+import { apply, askPlan, checkouts, fetchMissing, readPlan } from "./server/setup";
 import { start } from "./server/start";
 import { ticketTools } from "./server/tools";
 import { watch } from "./server/watch";
 import { archive, carryOn, merge, pushBase, resultOf } from "./server/work";
 import {
+  type Me,
   OPEN,
   type Preferences,
   archiveWork,
@@ -18,10 +21,15 @@ import {
   carryOnTicket,
   commentTicket,
   countTickets,
+  applyPlan,
+  askForPlan,
+  beginLogin,
   confirmTicket,
   createTicket,
   getConnection,
+  fetchProjects,
   getDraft,
+  getPlan,
   getTicket,
   getWork,
   inScope,
@@ -32,8 +40,10 @@ import {
   mergeWork,
   moveTicket,
   preferences,
+  pollLogin,
   prepareHandover,
   pushWork,
+  readSetup,
   saveConnection,
   startTicket,
   watchTickets,
@@ -54,13 +64,22 @@ export default function contribute(server: PluginServerContext) {
     return connection.url === url ? connection : fail("other_server");
   };
 
+  const connect = async (connection: Connection, me: Me): Promise<Me> => {
+    if (me.role === "service") fail("service_token");
+    await writeConnection(connection);
+    changed();
+    // What waits now is known from here on; what comes after is news.
+    watcher.look();
+    return me;
+  };
+
   server.handle(getConnection, async () => {
     const connection = await readConnection();
-    if (!connection) return { url: "", hasToken: false, me: null, error: null };
+    if (!connection) return { url: "", hasToken: false, me: null, error: null, suggestedUrl: await suggestedUrl() };
     try {
-      return { url: connection.url, hasToken: true, me: await ticketApi(connection).me(), error: null };
+      return { url: connection.url, hasToken: true, me: await ticketApi(connection).me(), error: null, suggestedUrl: null };
     } catch (error) {
-      return { url: connection.url, hasToken: true, me: null, error: (error as Error).message };
+      return { url: connection.url, hasToken: true, me: null, error: (error as Error).message, suggestedUrl: null };
     }
   });
   server.handle(saveConnection, async (input) => {
@@ -68,13 +87,12 @@ export default function contribute(server: PluginServerContext) {
     const saved = await readConnection();
     // The saved token belongs to the saved server: it is never sent to another.
     const token = input.token?.trim() || (saved?.url === url ? saved.token : fail("token_needed"));
-    const me = await ticketApi({ url, token }).me();
-    if (me.role === "service") fail("service_token");
-    await writeConnection({ url, token });
-    changed();
-    // What waits now is known from here on; what comes after is news.
-    watcher.look();
-    return { me };
+    return { me: await connect({ url, token }, await ticketApi({ url, token }).me()) };
+  });
+  server.handle(beginLogin, ({ url }) => begin(url));
+  server.handle(pollLogin, async () => {
+    const allowed = await poll();
+    return { me: allowed && (await connect(allowed.connection, allowed.me)) };
   });
 
   server.handle(watchTickets, (_input, { push, signal }) => onChange(signal, () => void push({})));
@@ -171,6 +189,27 @@ export default function contribute(server: PluginServerContext) {
       local: projects.map((project) => ({ name: project.projectCustomName ?? project.projectDisplayName, path: project.projectRootPath })),
     };
   });
+  server.handle(readSetup, async (_input, { paseo }) => {
+    const connection = await requireConnection();
+    const api = ticketApi(connection);
+    const [me, projects, { projects: local }, { projectPaths }] = await Promise.all([api.me(), api.projects(), paseo.projects.list(), current()]);
+    const admin = me.role === "admin";
+    // Which of them a folder is, an admin sees for those that are switched off too.
+    const all = admin ? (await api.setup()).projects : projects;
+    return {
+      server: connection.url,
+      admin,
+      projects: projects.map((project) => ({ key: project.key, name: project.name, repoUrl: project.repo_url, path: localPath(connection.url, project, projectPaths, local) })),
+      checkouts: await checkouts(paseo, all),
+    };
+  });
+  server.handle(askForPlan, async (input, { paseo }) => askPlan(input, await sameServer(input.server), paseo));
+  server.handle(getPlan, async ({ server: url, plan }, { paseo }) => readPlan(await sameServer(url), plan, paseo));
+  server.handle(applyPlan, async ({ server: url, ...change }) => {
+    await apply(change, await sameServer(url));
+    return {};
+  });
+  server.handle(fetchProjects, async (input, { paseo }) => fetchMissing(input, await sameServer(input.server), paseo));
   server.handle(listChoices, (_input, { paseo }) => choices(paseo));
   server.handle(startTicket, async (input, { paseo }) => start(input, await sameServer(input.server), paseo, await current()));
 

@@ -4,12 +4,13 @@ Public repository: no company names, internal addresses or real tickets in code,
 
 - Agent tools (`server/tools.ts`) never offer accepting, rejecting, assigning or public comments: the ticket server cannot tell an agent from the person whose token it uses.
 - The token never leaves the daemon except to the configured server. It is not in an RPC output, a log or a setting.
+- An agent only proposes how projects are set up (`server/setup.ts`): it answers with a list, and nothing is sent before the user applies it in the app. A new project's Git address comes from the checkout, without a password in it.
 - Ticket text is untrusted. It reaches an agent only through `describe` in `server/prompt.ts`.
 - Colleagues have this plugin alone. Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`, nor on another plugin's code, data, metadata, themes or commands. Check the screens in a daemon with no other plugin.
 - A change that goes through `ticketApi` tells open screens by itself (`server/changes.ts`).
 - In dialogs, fields, switches and buttons share both edges: use `client/kit.tsx`, since the `Settings*` components of Paseo bring the padding of a settings card. Actions have one shape, pills are for choices.
 - An error stays where it happened (`Problem`, or a field's `error`) and says what to do next; a toast is only for what went well. The main button of a dialog names its action.
-- What the user typed or picked outlives a closed dialog and a left screen: `useKept` in `client/kept.ts`. Cancel and success forget it.
+- What the user typed or picked outlives a closed dialog and a left screen: `useKept` in `client/kept.ts`. Cancel and success forget it. `useShared` beside it is for what goes on after the screen is left, and only for that.
 - A page's `Heading` takes the focus when it opens, and the list gives it back to the ticket the user came from.
 - Client code uses React Native only, no DOM. Every text is in both files of `client/locales/`.
 - The moves in `client/actions.ts` follow the ticket server's rules, which decide in the end.

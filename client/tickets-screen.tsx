@@ -7,9 +7,11 @@ import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticke
 import { canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { keep, take, useKept } from "./kept";
-import { Button, Heading, IconButton, Options, type Styles, Tabs, Trouble, useFocus, useStacked, useStyles } from "./kit";
+import { Button, IconButton, Options, type Styles, Tabs, Trouble, useFocus, useStacked, useStyles } from "./kit";
+import { Login } from "./login";
 import { answer, useWords } from "./messages";
 import { NewTicketModal, type Origin } from "./new-ticket";
+import { SetupScreen } from "./setup-screen";
 import { TicketDetail } from "./ticket-detail";
 
 export const QUERY_KEY = ["paseo-issues"];
@@ -43,7 +45,9 @@ export function TicketsScreen(props: PluginScreenProps & { openSettings(): void 
   const { server } = params;
   return (
     <View style={styles.screen} onLayout={onLayout}>
-      {id && server ? (
+      {params.setup ? (
+        <SetupScreen {...props} styles={styles} />
+      ) : id && server ? (
         <TicketDetail {...props} key={`${server}#${id}`} server={server} id={id} styles={styles} />
       ) : (
         <TicketList {...props} styles={styles} stacked={stacked} filters={filters} setFilters={(change) => setFilters((now) => ({ ...now, ...change }))} />
@@ -72,6 +76,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
     setCreating(false);
     setSettled(asked);
   };
+  const [signingIn, setSigningIn] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [leftFor] = useState(() => take(LEFT_FOR));
   // The focus goes there once: a search must not lose it when the ticket comes and goes.
@@ -157,19 +162,8 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
 
   // Of the open ones: while ended tickets are shown, those are not at hand.
   const waiting = (scope: Scope) => (closed || !me ? undefined : (all ?? []).filter((ticket) => inScope(ticket, scope, me)).length);
-  if (trouble === "not_connected") {
-    return (
-      <View style={styles.welcome}>
-        <Heading styles={styles} level={1}>
-          {t("welcome.title")}
-        </Heading>
-        <Text style={styles.text}>{t("welcome.text")}</Text>
-        <View style={styles.row}>
-          <Button styles={styles} kind="primary" label={t("welcome.connect")} onPress={props.openSettings} />
-        </View>
-      </View>
-    );
-  }
+  // Signed in, the list would come up before the sign-in has heard of it.
+  if (trouble === "not_connected" || params.login || signingIn) return <Login styles={styles} address={params.address} openSettings={props.openSettings} onWaiting={setSigningIn} onDone={() => props.openScreen({ screenId: "tickets", params: { setup: "1" } })} />;
   return (
     <>
       <Tabs

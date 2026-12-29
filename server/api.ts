@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Confirmed, type Me, type Person, type Project, type Status, type Ticket, me, project, ticket } from "../shared/contracts";
+import { type Confirmed, type Me, type Person, type Project, type ProjectSettings, type Status, type Ticket, me, person, project, ticket } from "../shared/contracts";
 import { changed } from "./changes";
 import { type Connection, fail } from "./connection";
 
@@ -24,6 +24,12 @@ export class Refusal extends Error {
   }
 }
 
+/** For what a server of an older version does not have. */
+export const tooOld = (error: unknown): never => {
+  if (error instanceof Refusal && error.status === 404) fail("too_old");
+  throw error;
+};
+
 /** What the ticket server's API offers a person. Its refusals come through in the server's words. */
 export function ticketApi({ url, token }: Connection) {
   async function call<Schema extends z.ZodType>(schema: Schema, path: string, body?: unknown): Promise<z.output<Schema>> {
@@ -35,7 +41,7 @@ export function ticketApi({ url, token }: Connection) {
     try {
       response = await fetch(address, {
         method: body === undefined ? "GET" : "POST",
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         body: body === undefined ? undefined : JSON.stringify(body),
         redirect: "error",
         signal: abort.signal,
@@ -52,14 +58,22 @@ export function ticketApi({ url, token }: Connection) {
       const message = z.object({ message: z.string().min(1) }).safeParse(data);
       throw new Refusal(message.success ? message.data.message : `HTTP ${response.status}`, response.status);
     }
-    if (body !== undefined) changed();
+    if (body !== undefined && token) changed();
     const parsed = schema.safeParse(data);
     return parsed.success ? parsed.data : fail("not_a_ticket_server");
   }
 
+  const setup = z.object({ key: z.string(), name: z.string(), repo_url: z.string(), default_branch: z.string(), needs_confirmation: z.boolean(), active: z.boolean(), members: z.array(person) });
+
   const page = z.object({ data: z.array(ticket), next_cursor: z.string().nullable() });
 
   return {
+    /** Without a token yet: a computer asks to be let in, and later for the token. */
+    askDevice: (name: string) => call(z.object({ secret: z.string(), code: z.string(), path: z.string() }), "/devices", { name }),
+    deviceToken: async (secret: string): Promise<string | null> => (await call(z.object({ token: z.string().nullable() }), "/devices/token", { secret })).token,
+    setup: () => call(z.object({ projects: z.array(setup), people: z.array(person) }), "/setup").catch(tooOld),
+    createProject: (key: string, project: ProjectSettings) => call(setup, "/projects", { key, project }),
+    updateProject: (key: string, seen: ProjectSettings, project: ProjectSettings) => call(setup, `/projects/${key}`, { seen, project }),
     me: (): Promise<Me> => call(me, "/me"),
     projects: async (): Promise<Project[]> => (await call(z.object({ data: z.array(project) }), "/projects")).data,
     members: async (projectId: number): Promise<Person[]> => {

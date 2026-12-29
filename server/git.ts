@@ -104,6 +104,12 @@ export const pushBranch = (cwd: string, branch: string, commit: string, timeout 
 /** The address as it is configured, which is what Paseo goes by, not as `insteadOf` rewrites it. */
 export const originOf = (cwd: string): Promise<string | null> => git(cwd, ["config", "--get", "remote.origin.url"]);
 
+/** The branch origin starts from, as far as this clone knows, else the one that is checked out. */
+export async function defaultBranchOf(cwd: string): Promise<string | null> {
+  const head = await git(cwd, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+  return head?.replace(/^origin\//, "") || (await git(cwd, ["branch", "--show-current"])) || null;
+}
+
 /** Whether two folders are checkouts of one repository on this host. */
 export async function sameRepository(one: string, other: string): Promise<boolean> {
   const [a, b] = await Promise.all([one, other].map((cwd) => git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"])));

@@ -35,6 +35,10 @@ Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. F
 | --- | --- |
 | `GET /me` | `{id, name, role}`; `role` is `admin` or `member` |
 | `GET /projects` | `{data: [project]}`, each with its `members` as `{id, name}` |
+| `POST /devices` `{name}` | `{secret, code, path}`, without a token: the user types the code into the page at `path` |
+| `POST /devices/token` `{secret}` | `{token}`, null until they did; 410 when it ran out |
+| `GET /setup` | `{projects, people}`, for an admin |
+| `POST /projects` `{key, project}`, `POST /projects/{key}` `{seen, project}` | the project, for an admin; 409 when it is no longer as `seen` |
 | `GET /tickets?status=a,b&assignee=me&per_page=100&order=desc&cursor=` | `{data: [ticket], next_cursor}` |
 | `GET /tickets/{id}` | a ticket with its `events` |
 | `POST /tickets` `{project, type, priority, title, content, confirmation}` | the new ticket; `confirmation` is `{by, at, evidence}` or null |

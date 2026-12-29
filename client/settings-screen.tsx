@@ -12,7 +12,7 @@ const QUERY_KEY = ["paseo-issues"];
 /** Where each feature is, so that the settings are a map of the plugin too. */
 const GUIDE = ["list", "work", "review", "handover", "command", "keys", "data"] as const;
 
-export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
+export function SettingsScreen({ theme, layout, open }: PluginSurfaceProps & { open(params: Record<string, string>): void }) {
   const styles = useStyles(theme, layout.compact);
   const { t, problem } = useWords();
   const toast = useToast();
@@ -72,12 +72,14 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             disabled={connect.isPending}
             onPress={() => connect.mutate()}
           />
+          <SettingsAction label={t("login.title")} hint={t("login.hint")} actionLabel={t("login.start")} onPress={() => open({ login: "1", ...(url?.trim() ? { address: url.trim() } : {}) })} />
         </SettingsCard>
       </SettingsSection>
 
       {me && settings.status === "ready" ? (
         <SettingsSection title={t("settings.projects")} info={t("settings.projectsHint")}>
           <SettingsCard>
+            <SettingsAction label={t("setup.title")} hint={t("setup.about")} actionLabel={t("setup.open")} onPress={() => open({ setup: "1" })} />
             {projects.isError ? <SettingsRow label={problem(projects.error)} /> : null}
             {projects.data?.projects.length === 0 ? <SettingsRow label={t("settings.noProjects")} /> : null}
             {(projects.data?.projects ?? []).map((project) => (

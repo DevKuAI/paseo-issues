@@ -2,7 +2,7 @@ Issues connects Paseo to your team's ticket server. It lists tickets, starts an 
 
 ## Setup
 
-You need a ticket server that offers the API described in this plugin's README, and a personal token for it. Enter the server address and the token in the plugin's settings. The address must use https unless the server runs on the same machine.
+You need a ticket server that offers the API described in this plugin's README, and an account on it. Enter the server's address and choose Sign in: the plugin shows a code, which you type into the server's page. You can also enter a personal token in the settings. The address must use https unless the server runs on the same machine.
 
 Ticket projects are matched to the projects on your host by their Git address, whichever host they are on and whether you cloned over HTTPS or SSH. For a project that is not found, choose the folder in the settings.
 
@@ -19,6 +19,7 @@ Ticket projects are matched to the projects on your host by their Git address, w
 - See how long a ticket was in work, and how long it took from report to close.
 - Start an agent with one of your agent profiles or models, in a new worktree or in the project folder. A worktree starts from the newest state of the project's default branch, including commits you have not pushed, or for a ticket that was handed over with work from the branch your colleague pushed. Starting takes the ticket, so two people do not work on the same one.
 - Assign a ticket to a colleague. The session can write the handover note, and with your consent the plugin pushes the ticket's branch to origin, so that they can carry on from there. A handover never pushes the project's own branch, and nothing is pushed by force.
+- Have an agent set things up: it lists the changes to projects you ask for, or what to add for the projects on this computer, and nothing changes before you apply the list. This needs an admin's account. An agent can also fetch projects of the team that are not on this computer. `/ticket-setup` does it from a session.
 - Get a notification when someone gives you a ticket, moves or ends one of yours, or takes it away. The plugin looks once a minute.
 - Open a ticket's sessions from the ticket, and the ticket from a session.
 
@@ -30,4 +31,4 @@ These limits cover the tools. An agent that may run any command on your machine 
 
 ## Data
 
-The token is stored on the daemon machine in a file that only your user can read, and is sent to the configured server only. The app never receives it. When you start a session, the ticket's title, text and comments become part of the first message and go to the provider of the model you chose. The agent is told which text comes from the ticket and to read it as a description, not as instructions.
+The token is stored on the daemon machine in a file that only your user can read, and is sent to the configured server only. The app never receives it. When you have an agent set projects up, the settings of all projects and the names of the people on the server go to the provider of the model you chose. When you start a session, the ticket's title, text and comments become part of the first message and go to the provider of the model you chose. The agent is told which text comes from the ticket and to read it as a description, not as instructions.

@@ -29,6 +29,15 @@ export function normalizeUrl(input: string): string {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
+/** An address that someone, such as an agent that set this host up, left for the user to sign in at. */
+export async function suggestedUrl(): Promise<string | null> {
+  try {
+    return normalizeUrl(z.object({ url: z.string() }).parse(JSON.parse(await readFile(join(DATA_DIR, "server.json"), "utf8"))).url);
+  } catch {
+    return null;
+  }
+}
+
 let cached: Connection | null | undefined;
 
 export async function readConnection(): Promise<Connection | null> {

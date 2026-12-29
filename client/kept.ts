@@ -1,16 +1,19 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 /**
  * What the user typed or chose, for as long as the app runs. Paseo opens a screen anew each time, and a
  * dialog closes on a press beside it: neither may cost the user their words or their place.
  */
 const kept = new Map<string, unknown>();
+/** Redraws whoever uses `useShared`. */
+const redraws = new Set<() => void>();
 
 export const keep = (key: string, value: unknown): void => void kept.set(key, value);
 
 /** Forgets everything whose key starts with `prefix`. */
 export function forget(prefix: string): void {
   for (const key of [...kept.keys()]) if (key.startsWith(prefix)) kept.delete(key);
+  for (const redraw of redraws) redraw();
 }
 
 export const peek = (key: string): unknown => kept.get(key);
@@ -39,4 +42,27 @@ export function useKept<Value>(key: string, initial: Value): [Value, (next: Valu
     [key],
   );
   return [current.value, change];
+}
+
+const watch = (redraw: () => void) => {
+  redraws.add(redraw);
+  return () => void redraws.delete(redraw);
+};
+
+/**
+ * `useKept` for what goes on when the screen is left, such as changes that are being sent: every screen
+ * shows the same, also one that was opened meanwhile. Not for a draft, which is each screen's own.
+ */
+export function useShared<Value>(key: string, initial: Value): [Value, (next: Value | ((now: Value) => Value)) => void] {
+  useSyncExternalStore(watch, () => kept.get(key));
+  const read = () => (kept.has(key) ? (kept.get(key) as Value) : initial);
+  const change = useCallback(
+    (next: Value | ((now: Value) => Value)) => {
+      kept.set(key, typeof next === "function" ? (next as (now: Value) => Value)(read()) : next);
+      for (const redraw of redraws) redraw();
+    },
+    // As above.
+    [key],
+  );
+  return [read(), change];
 }

@@ -78,6 +78,7 @@ export function useStyles(theme: Theme, compact: boolean) {
       nothing: { alignItems: "center", gap: 12, padding: 40 },
 
       heading: { color: c.foreground, fontSize: theme.fontSize?.xl ?? 20, fontWeight: "600" },
+      code: { color: c.foreground, fontSize: theme.fontSize?.["3xl"] ?? 28, fontWeight: "600", letterSpacing: 2, fontVariant: ["tabular-nums"] as Array<"tabular-nums"> },
       title: { ...text, fontWeight: "500" },
       text,
       small: { color: c.foreground, ...small },
@@ -223,18 +224,18 @@ export function Tabs<Value extends string>(props: { styles: Styles; label: strin
 }
 
 /** A switch in a dialog, in line with its fields: the one of Paseo's settings brings the padding of a settings card. */
-export function Switch(props: { styles: Styles; label: string; hint?: string; value: boolean; onChange(value: boolean): void }) {
-  const { styles, value } = props;
+export function Switch(props: { styles: Styles; label: string; hint?: string; value: boolean; onChange(value: boolean): void; disabled?: boolean }) {
+  const { styles, value, disabled } = props;
   const still = useStill();
   // On the web a Pressable takes the space key only as a button.
   const onKeyDown = (event: { key: string; repeat?: boolean; preventDefault(): void }) => {
-    if (event.key !== " ") return;
+    if (event.key !== " " || disabled) return;
     event.preventDefault();
     if (!event.repeat) props.onChange(!value);
   };
   return (
     <View {...webOnly({ onKeyDown })}>
-      <Pressable accessibilityRole="switch" accessibilityLabel={props.label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => props.onChange(!value)} style={styles.switchRow}>
+      <Pressable accessibilityRole="switch" accessibilityLabel={props.label} accessibilityState={{ checked: value, disabled }} aria-checked={value} disabled={disabled} onPress={() => props.onChange(!value)} style={[styles.switchRow, disabled && styles.disabled]}>
         <View style={styles.grow}>
           <Text style={styles.text}>{props.label}</Text>
           {props.hint ? <Text style={styles.muted}>{props.hint}</Text> : null}
