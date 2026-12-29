@@ -21,6 +21,8 @@ const all = () =>
     .then((text) => new Map(z.array(z.tuple([z.string(), z.record(z.string(), z.string())])).parse(JSON.parse(text))))
     .catch(() => new Map()));
 
+let writing: Promise<void> = Promise.resolve();
+
 /** Sessions about to be started, by a secret that is good for one. */
 const expected = new Map<string, Labels>();
 
@@ -49,6 +51,8 @@ export async function remember(agentId: string, labels: Labels): Promise<void> {
     if (known.size <= REMEMBERED) break;
     known.delete(id);
   }
+  // One after the other, each with all that is known by then: of two at once the older would win else.
   // Without the file it is known until the daemon restarts, which is better than no session.
-  await writePrivate(FILE, JSON.stringify([...known])).catch(() => undefined);
+  writing = writing.then(() => writePrivate(FILE, JSON.stringify([...known]))).catch(() => undefined);
+  await writing;
 }

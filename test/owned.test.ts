@@ -29,6 +29,15 @@ test("it is still known after the daemon restarted", async () => {
   expect(await second.ownLabels("forged", ticket)).toBeNull();
 });
 
+test("sessions that open at once are all written down", async () => {
+  const { ownLabels, expectSession } = await import("../server/owned");
+  const ids = Array.from({ length: 20 }, (_, n) => `s${n}`);
+  await Promise.all(ids.map((id) => ownLabels(id, expectSession(ticket).labels)));
+  vi.resetModules();
+  const later = await import("../server/owned");
+  expect(await Promise.all(ids.map((id) => later.ownLabels(id)))).toEqual(ids.map(() => ticket));
+});
+
 test("one that did not start leaves nothing to use", async () => {
   const { expectSession, ownLabels } = await import("../server/owned");
   const { labels, forget } = expectSession(ticket);
