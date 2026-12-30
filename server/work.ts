@@ -1,4 +1,4 @@
-import type { Agreed, Push, Result, Ticket } from "../shared/contracts";
+import { type Agreed, LINKED_LABEL, type Push, type Result, type Ticket } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { changes, checkoutOf, compare, isSpare, isTicketBranch, mergeInto, pushBranch, sameRepository, stateOf } from "./git";
@@ -14,7 +14,9 @@ const pushes = new Map<string, Push>();
 /** The session's branch, when it is this ticket's own and a branch of the project's folder, against the project's. */
 async function find(paseo: Paseo, connection: Connection, ticket: Ticket, folder: string | null) {
   if (!folder) return null;
-  const [newest] = await sessionsOf(paseo, connection.url, ticket.id);
+  const sessions = await sessionsOf(paseo, connection.url, ticket.id);
+  // One that was only linked may work on anything else besides: its branch says nothing of the ticket.
+  const newest = sessions.find(({ labels }) => !labels[LINKED_LABEL]) ?? sessions[0];
   const state = newest ? await stateOf(newest.cwd) : null;
   const base = ticket.project.default_branch;
   if (!newest || !state || !isTicketBranch(state.branch, ticket.id) || state.branch === base) return null;

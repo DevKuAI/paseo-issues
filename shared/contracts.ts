@@ -12,13 +12,15 @@ export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "no_session", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "no_session", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
 export const TICKET_LABEL = "paseo-issues.ticket";
 /** The label with a mark of the text it was started on, see `textMark`. */
 export const TEXT_LABEL = "paseo-issues.text";
+/** On a session that was there before it was given its ticket. */
+export const LINKED_LABEL = "paseo-issues.linked";
 
 /** The key of a ticket project's folder in the settings: two servers may each have a project "shop". */
 export const pathKey = (server: string, project: string): string => `${server}#${project}`;
@@ -178,6 +180,10 @@ export const prepareHandover = defineRpc({
     draft: draft.nullable(),
   }),
 });
+
+/** Gives a session that is there already a ticket, and takes it away again. */
+export const linkSession = defineRpc({ name: "sessions.link", input: which.extend({ agentId: z.string() }), output: z.object({}) });
+export const unlinkSession = defineRpc({ name: "sessions.unlink", input: z.object({ agentId: z.string() }), output: z.object({}) });
 
 /** Has a session of the ticket write what to answer on it, and what it wrote. */
 export const writeReply = defineRpc({ name: "reply.write", input: which.extend({ agentId: z.string().nullable() }), output: z.object({}) });

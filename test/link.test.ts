@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { link, unlink } from "../server/link";
+import { ownLabels, remember } from "../server/owned";
+import { type Paseo, ticketOf } from "../server/sessions";
+import { LINKED_LABEL, TICKET_LABEL, type Ticket } from "../shared/contracts";
+import { ticket } from "./fixtures";
+
+const me = { id: 7, name: "Ann", role: "member" };
+const connection = { url: "https://issues.example.com", token: "t" };
+let stored: Ticket;
+let moved: string[];
+let agents = 0;
+
+beforeEach(() => {
+  stored = ticket({ id: 12, status: "ready", assignee: null });
+  moved = [];
+  vi.stubGlobal("fetch", async (address: string, init: { method: string; body?: string }) => {
+    if (address.endsWith("/me")) return Response.json(me);
+    if (init.method === "POST") {
+      moved.push(JSON.parse(init.body ?? "{}").status);
+      stored = { ...stored, status: "working", assignee: stored.assignee ?? me };
+    }
+    return Response.json(stored);
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const session = (status = "idle") => {
+  const id = `linked-${++agents}`;
+  const labels: Record<string, string> = {};
+  const reload = vi.fn(async () => ({}));
+  const agent = { status, refresh: async () => ({}), reload, update: async (patch: { labels: object }) => void Object.assign(labels, patch.labels) };
+  return { id, labels, reload, paseo: { agents: { ref: () => agent } } as unknown as Paseo };
+};
+
+test("a session gets a ticket that waits, with its tools, and gives it back", async () => {
+  const { id, labels, reload, paseo } = session();
+  await link(paseo, connection, 12, id);
+  expect(moved).toEqual(["working"]);
+  expect(labels).toMatchObject({ [TICKET_LABEL]: `${connection.url}#12`, [LINKED_LABEL]: "1" });
+  expect(ticketOf((await ownLabels(id)) ?? {}, connection.url)).toBe(12);
+  expect(reload).toHaveBeenCalledTimes(1);
+  await expect(link(paseo, connection, 13, id)).rejects.toThrow("already_linked");
+
+  await unlink(paseo, id);
+  expect(ticketOf((await ownLabels(id)) ?? {}, connection.url)).toBeNull();
+  expect(labels[TICKET_LABEL]).toBe("");
+  await link(paseo, connection, 12, id); // and may have one again
+  expect(moved).toEqual(["working"]); // which was in work by now
+});
+
+test("a session in the middle of a turn is not cut off", async () => {
+  const { id, reload, paseo } = session("running");
+  await link(paseo, connection, 12, id);
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test("a colleague's ticket is not taken, and a session started for its ticket stays with it", async () => {
+  stored = ticket({ id: 12, status: "ready", assignee: { id: 8, name: "Ben" } });
+  const { id, labels, paseo } = session();
+  await expect(link(paseo, connection, 12, id)).rejects.toThrow("not_startable");
+  expect([moved, labels, await ownLabels(id)]).toEqual([[], {}, null]);
+
+  await remember(id, { [TICKET_LABEL]: `${connection.url}#5` });
+  await unlink(paseo, id);
+  expect(ticketOf((await ownLabels(id)) ?? {}, connection.url)).toBe(5);
+});

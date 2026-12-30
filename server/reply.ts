@@ -2,6 +2,7 @@ import type { Draft } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { ask, draftOf } from "./ask";
 import { type Connection, fail } from "./connection";
+import { describe } from "./prompt";
 import { type Paseo, labelOf, sessionsOf } from "./sessions";
 
 const ASK = [
@@ -15,11 +16,11 @@ const keyOf = (connection: Connection, id: number) => `reply to ${labelOf(connec
 
 /** Asks a session of the ticket for the answer, and returns while it writes: the one named, else the newest. */
 export async function askForReply(paseo: Paseo, connection: Connection, id: number, agentId: string | null): Promise<void> {
-  await ticketApi(connection).ticket(id); // which the user may still read
+  const ticket = await ticketApi(connection).ticket(id);
   const sessions = await sessionsOf(paseo, connection.url, id);
   const session = agentId ? sessions.find((one) => one.agentId === agentId) : sessions[0];
   if (!session) return fail("no_session");
-  await ask(paseo, session, keyOf(connection, id), ASK);
+  await ask(paseo, session, keyOf(connection, id), `${ASK}\n\nThe ticket as it is now:\n\n${describe(ticket)}`);
 }
 
 export const replyOf = (connection: Connection, id: number): Draft | null => draftOf(keyOf(connection, id));

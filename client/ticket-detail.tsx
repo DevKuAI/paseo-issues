@@ -18,7 +18,7 @@ import { WorkSection } from "./work-section";
 const QUERY_KEY = ["paseo-issues"];
 
 /** `beside` is the session that the ticket is shown next to: it needs no way to that session, nor back to the list. */
-export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigation" | "openScreen"> & { openSettings(): void; server: string; id: number; styles: Styles; beside?: string }) {
+export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigation" | "openScreen"> & { openSettings(): void; server: string; id: number; styles: Styles; beside?: string; /** For a session that was linked by hand. */ unlink?: () => void }) {
   const { styles, server, id } = props;
   const { t, word, time, when, problem } = useWords();
   const toast = useToast();
@@ -151,6 +151,7 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
           {comment ? <IconButton styles={styles} showLabel icon="MessageSquarePlus" label={t("action.comment")} onPress={() => setActing(comment)} /> : null}
           {confirmation && !["done", "rejected"].includes(ticket.status) ? <IconButton styles={styles} showLabel icon="FileCheck" label={t("confirm.again")} onPress={() => setConfirming(true)} /> : null}
           <IconButton styles={styles} showLabel icon="UserPlus" label={t("action.assign")} onPress={() => setAssigning(true)} />
+          {props.unlink ? <IconButton styles={styles} showLabel icon="Unlink" label={t("link.undo")} onPress={props.unlink} /> : null}
         </View>
         <Problem styles={styles} text={carryOn.error ? problem(carryOn.error) : null} />
         {startable && !localPath ? (

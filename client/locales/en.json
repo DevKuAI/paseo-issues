@@ -160,6 +160,7 @@
     "no_base_branch": "The project's default branch does not exist in this repository. Check it on the ticket server, or start in the project folder.",
     "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder.",
     "no_work_branch": "The branch this ticket was handed over with is not on origin. Ask your colleague to push it, or start without it.",
+    "already_linked": "This session has a ticket already. Unlink that first.",
     "no_session": "There is no session for this ticket on this host. Refresh, or start one.",
     "outdated_session": "The client has agreed to another text since that session was started. Start another session.",
     "agent_busy": "The session is still running. Wait until it is done.",
@@ -234,6 +235,14 @@
     "notTold": "The ticket was sent back, but its session could not be told: {{reason}}",
     "mergedOnly": "The work was merged, but the ticket was not changed: {{reason}}"
   },
+  "link": {
+    "pill": "Link a ticket",
+    "title": "Link a ticket that is there",
+    "hint": "Choose one to handle it in this session. One that waits becomes yours, and in work.",
+    "none": "No ticket to link: here are yours, and those that nobody has taken.",
+    "done": "Linked #{{id}}. The session can read the ticket now",
+    "undo": "Unlink"
+  },
   "reply": {
     "pill": "Answer on the ticket",
     "write": "Have the session write it",
@@ -297,7 +306,7 @@
     "work": "Have an agent work on it",
     "workHint": "The play button in the list, or in a ticket. Choose an agent profile or a model. Starting takes the ticket.",
     "review": "Review",
-    "reviewHint": "A ticket shows the commits and files of its branch. Accept and merge it, or send it back with a reason that goes to the session. In a session that works on a ticket, \"Ticket #N\" above the message box opens all of it beside the session, and \"Answer on the ticket\" has the session write the result for you to check and send.",
+    "reviewHint": "A ticket shows the commits and files of its branch. Accept and merge it, or send it back with a reason that goes to the session. In a session that works on a ticket, \"Ticket #N\" above the message box opens all of it beside the session, and \"Answer on the ticket\" has the session write the result for you to check and send. A session that was not started from a ticket gets one with \"Link a ticket\".",
     "live": "Go live",
     "liveHint": "After a merge, push the default branch and archive the worktree from the ticket. The plugin does not release anything: once you have, choose \"Mark as live\". When there is nothing to release, choose \"Done, nothing to release\" in the review.",
     "handover": "Hand over",

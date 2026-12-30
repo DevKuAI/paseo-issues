@@ -47,7 +47,7 @@ export default function contribute(client: PluginClientContext) {
     client.addScreen({ id: "tickets", title: messages.message("tickets"), Component: Tickets }),
     client.addSidebarHeaderItem({ id: "tickets", title: messages.message("tickets"), Component: TicketsSidebar }),
     client.addComposerPillItem({ id: "ticket", title: messages.message("tickets"), Component: (props: PluginComposerPillItemProps) => <TicketPill {...props} showTicket={() => showTicket(props)} /> }),
-    client.addComposerPillItem({ id: "reply", title: messages.message("reply.pill"), Component: (props: PluginComposerPillItemProps) => <ReplyPill {...props} openSettings={openSettings} /> }),
+    client.addComposerPillItem({ id: "reply", title: messages.message("reply.pill"), Component: (props: PluginComposerPillItemProps) => <ReplyPill {...props} openSettings={openSettings} showTicket={() => showTicket(props)} /> }),
     client.addAgentPanel({ id: "ticket", title: messages.message("ticket"), icon: "Ticket", locations: ["explorer", "workspace"], minWidth: 420, Component: (props: PluginAgentPanelProps) => <TicketPanel {...props} openSettings={openSettings} /> }),
     client.addSettingsScreen({ id: "settings", title: messages.message("tickets"), icon: "Ticket", Component: Settings }),
   ];

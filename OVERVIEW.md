@@ -44,11 +44,11 @@ The reporter reads the reasons for asking and for rejecting, and what you mark a
 - Assign a ticket to a colleague. The session can write the handover note, and with your consent the plugin pushes the ticket's branch to origin, so that they can carry on from there. A handover never pushes the project's own branch, and nothing is pushed by force.
 - Have an agent set things up: it lists the changes to projects you ask for, or what to add for the projects on this computer, and nothing changes before you apply the list. This needs an admin's account. An agent can also fetch projects of the team that are not on this computer. `/ticket-setup` does it from a session.
 - Get a notification when someone gives you a ticket, moves or ends one of yours, or takes it away. The plugin looks once a minute.
-- Handle a ticket without leaving its session: "Ticket #N" above the message box opens the whole ticket beside it, to submit, accept, send back, merge, push, assign, comment, or record what the client agreed to. "Answer on the ticket" has the session write what was done and how it was checked; you read it, and it goes along with the submission for review, or as a comment when the ticket is not in work.
+- Handle a ticket without leaving its session: "Ticket #N" above the message box opens the whole ticket beside it, to submit, accept, send back, merge, push, assign, comment, or record what the client agreed to. "Answer on the ticket" has the session write what was done and how it was checked; you read it, and it goes along with the submission for review, or as a comment when the ticket is not in work. A session that was not started from a ticket can be linked to one of yours, or to one that nobody has taken, and unlinked again.
 
 ## What agents can do
 
-A session started from a ticket gets three tools for that ticket only: read it, add an internal note, and submit the work for review. What an agent writes is marked as such. Accepting, merging, pushing, rejecting, assigning and writing to the reporter are left to people. With a provider that takes no tools from plugins, the agent ends with a summary and you submit the ticket yourself.
+A session started from a ticket, or linked to one, gets three tools for that ticket only: read it, add an internal note, and submit the work for review. What an agent writes is marked as such. Accepting, merging, pushing, rejecting, assigning and writing to the reporter are left to people. With a provider that takes no tools from plugins, the agent ends with a summary and you submit the ticket yourself.
 
 These limits cover the tools. An agent that may run any command on your machine could read the saved token like any other file of yours, so choose its permission mode with that in mind.
 

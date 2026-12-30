@@ -4,6 +4,7 @@ import { waitWith } from "./server/ask";
 import { changed, onChange } from "./server/changes";
 import { type Connection, fail, normalizeUrl, readConnection, requireConnection, suggestedUrl, writeConnection } from "./server/connection";
 import { askForNote, assign, prepare } from "./server/handover";
+import { link, unlink } from "./server/link";
 import { begin, poll } from "./server/login";
 import { localPath, matchedPath } from "./server/projects";
 import { askForReply, replyOf } from "./server/reply";
@@ -37,6 +38,7 @@ import {
   getWork,
   inScope,
   isWorkOf,
+  linkSession,
   listChoices,
   listProjects,
   listTickets,
@@ -50,6 +52,7 @@ import {
   readSetup,
   saveConnection,
   startTicket,
+  unlinkSession,
   watchTickets,
   writeDraft,
   writeHandover,
@@ -178,6 +181,14 @@ export default function contribute(server: PluginServerContext) {
   });
   server.handle(getDraft, async ({ agentId }, { paseo }) => readDraft(paseo, await requireConnection(), agentId));
 
+  server.handle(linkSession, async ({ server: url, id, agentId }, { paseo }) => {
+    await link(paseo, await sameServer(url), id, agentId);
+    return {};
+  });
+  server.handle(unlinkSession, async ({ agentId }, { paseo }) => {
+    await unlink(paseo, agentId);
+    return {};
+  });
   server.handle(writeReply, async ({ server: url, id, agentId }, { paseo }) => {
     await askForReply(paseo, await sameServer(url), id, agentId);
     return {};
