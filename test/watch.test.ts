@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { Refusal } from "../server/api";
-import { type News, type Seen, look, readSeen } from "../server/watch";
+import { type News, type Seen, look, lookForNew, readSeen } from "../server/watch";
 import type { Ticket, TicketEvent } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
@@ -139,4 +139,38 @@ test("a file that cannot be read makes the next look the first", async () => {
   }
   writeFileSync(file, '{"account":"a","tickets":{"14":"2026-12-29T00:00:00Z"}}');
   expect(await readSeen(file)).toMatchObject({ account: "a" });
+});
+
+/** One look for tickets to be sorted out; says which were told, as "id:event". */
+async function sort(tickets: Ticket[], before: number[] | undefined, options: { detail?: Ticket; unreadable?: number; answer?: boolean; truncated?: boolean; current?: boolean } = {}) {
+  const told: string[] = [];
+  const api = { tickets: async () => ({ tickets, truncated: options.truncated ?? false }), ticket: async (id: number) => {
+    if (id === options.unreadable) throw new Error("unreachable");
+    return options.detail ?? tickets.find((item) => item.id === id)!;
+  } };
+  const tell = async ({ ticket: { id }, event }: News) => Boolean(options.answer ?? true) && Boolean(told.push(`${id}:${event.id}`));
+  return { told, now: await lookForNew(api, me, before, tell, async () => options.current ?? true) };
+}
+const fresh = (id: number, ...events: TicketEvent[]): Ticket => ticket({ id, status: "triage", assignee: null, events: events.length ? events : [step(1, ben, "created")] });
+
+test("a new ticket to be sorted out is told once, those of the first look and the user's own are not", async () => {
+  const first = await sort([fresh(1)], undefined);
+  expect(first).toEqual({ told: [], now: [1] });
+  const second = await sort([fresh(2, step(3, ben, "created"), step(4, ben, "comment", "hi")), fresh(1), { ...fresh(3), assignee: me }], first.now);
+  expect(second).toEqual({ told: ["2:3"], now: [2, 1, 3] });
+  expect((await sort([fresh(2), fresh(1)], second.now)).told).toEqual([]);
+});
+
+test("one that comes back to be sorted out is told again", async () => {
+  const gone = await sort([], [1]);
+  expect(gone.now).toEqual([]);
+  expect((await sort([fresh(1, step(1, ben, "created"), step(5, ben, "status"))], gone.now)).told).toEqual(["1:5"]);
+});
+
+test("a new ticket that could not be told is tried again, one sorted out meanwhile is let go", async () => {
+  expect(await sort([fresh(1), fresh(2)], [], { unreadable: 1 })).toEqual({ told: ["2:1"], now: [2] });
+  expect((await sort([fresh(1)], [], { answer: false })).now).toEqual([]);
+  expect(await sort([fresh(1)], [], { detail: { ...fresh(1), status: "ready" } })).toEqual({ told: [], now: [1] });
+  expect(await sort([fresh(1)], [9], { current: false })).toEqual({ told: [], now: [9] });
+  expect((await sort([fresh(1)], [9], { truncated: true })).now).toEqual([1, 9]);
 });
