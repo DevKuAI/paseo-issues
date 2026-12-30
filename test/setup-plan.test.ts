@@ -21,6 +21,16 @@ test("a new project takes its address from the checkout, not from the agent", ()
   expect(made?.changes).toEqual([{ key: "books", seen: null, set: { name: "Books", repo_url: books.repoUrl, default_branch: "master", needs_confirmation: true, member_ids: [2] } }]);
 });
 
+test("a category is changed only on a server that has them", () => {
+  const change = (project: object) => planOf(JSON.stringify({ projects: [{ key: "shop", category: "own" }] }), { ...setup, projects: [{ ...shop, ...project }] }, [])?.changes;
+  expect(change({ category: "client" })).toEqual([{ key: "shop", seen: { ...seen, category: "client" }, set: { category: "own" } }]);
+  expect(change({ category: "own" })).toEqual([]);
+  expect(change({})).toEqual([]);
+  const added = (projects: (typeof shop)[]) => planOf(JSON.stringify({ projects: [{ key: "books", path: "/w/books", category: "own" }] }), { ...setup, projects }, [books])?.changes[0]?.set.category;
+  expect(added([{ ...shop, category: "client" } as typeof shop])).toBe("own");
+  expect(added([shop])).toBeUndefined();
+});
+
 test("what does not hold is left out and said", () => {
   const made = plan(
     { projects: [{ key: "gone", name: "x" }, { key: "../x", path: "/w/books" }, { key: "other", path: "/w/old" }, { key: "shop", default_branch: "--upload-pack=x", members: ["Ann", "Ben", "Eve"] }] },

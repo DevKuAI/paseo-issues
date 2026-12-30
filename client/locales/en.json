@@ -24,6 +24,10 @@
     "question": "Question",
     "other": "Other"
   },
+  "category": {
+    "client": "Client",
+    "own": "Own"
+  },
   "priority": {
     "low": "Low",
     "normal": "Normal",
@@ -371,6 +375,8 @@
     "address": "Git address",
     "addressIs": "Git address: {{address}}",
     "branch": "Default branch",
+    "category": "Category",
+    "categoryHint": "Client for work for a client, Own for a product of your team.",
     "confirmation": "New features need the client's agreement",
     "confirmationHint": "On for work for a client. Off for your team's own tools.",
     "members": "Members",

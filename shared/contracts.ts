@@ -29,12 +29,18 @@ const which = z.object({ server: z.string(), id: z.number() });
 export const person = z.object({ id: z.number(), name: z.string() });
 export type Person = z.infer<typeof person>;
 
+/** Whose product a project is. A server from before there were categories says nothing. */
+export const CATEGORIES = ["client", "own"] as const;
+export type Category = (typeof CATEGORIES)[number];
+const category = z.enum(CATEGORIES).nullish();
+
 export const project = z.object({
   id: z.number(),
   key: z.string(),
   name: z.string(),
   repo_url: z.string().nullable(),
   default_branch: z.string(),
+  category,
   /** Whether a new feature waits for the client to agree to it. */
   needs_confirmation: z.boolean().default(false),
 });
@@ -308,7 +314,7 @@ export const listProjects = defineRpc({
 });
 
 /** How a project is set up on the ticket server: all that may be changed from here. */
-const projectSettings = z.object({ name: z.string(), repo_url: z.string(), default_branch: z.string(), needs_confirmation: z.boolean(), member_ids: z.array(z.number()) });
+const projectSettings = z.object({ name: z.string(), repo_url: z.string(), default_branch: z.string(), category: z.enum(CATEGORIES).optional(), needs_confirmation: z.boolean(), member_ids: z.array(z.number()) });
 export type ProjectSettings = z.infer<typeof projectSettings>;
 
 /**

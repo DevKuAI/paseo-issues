@@ -292,7 +292,7 @@ export function IconButton(props: { styles: Styles; icon: string; label: string;
 }
 
 /** Options to pick one of, as buttons with a name for the group. */
-export function Options<Value extends string>(props: { styles: Styles; label: string; value: Value | null; options: readonly { value: Value; label: string }[]; onChange(value: Value): void; hideLabel?: boolean; error?: string | null; firstRef?: Ref<View> }) {
+export function Options<Value extends string>(props: { styles: Styles; label: string; value: Value | null; options: readonly { value: Value; label: string }[]; onChange(value: Value): void; hideLabel?: boolean; disabled?: boolean; hint?: string; error?: string | null; firstRef?: Ref<View> }) {
   const { styles } = props;
   const errorId = useId();
   return (
@@ -300,9 +300,10 @@ export function Options<Value extends string>(props: { styles: Styles; label: st
       {props.hideLabel ? null : <Text style={styles.muted}>{props.label}</Text>}
       <View style={styles.row} role="group" aria-label={props.label} {...webOnly({ "aria-describedby": props.error ? errorId : undefined })}>
         {props.options.map(({ value, label }, index) => (
-          <Button key={value} pressRef={index ? undefined : props.firstRef} styles={styles} label={label} active={value === props.value} onPress={() => props.onChange(value)} />
+          <Button key={value} pressRef={index ? undefined : props.firstRef} styles={styles} label={label} active={value === props.value} disabled={props.disabled} onPress={() => props.onChange(value)} />
         ))}
       </View>
+      {props.hint ? <Text style={styles.muted}>{props.hint}</Text> : null}
       {props.error ? (
         <Text id={errorId} role="alert" style={styles.danger}>
           {props.error}

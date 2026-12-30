@@ -24,6 +24,10 @@
     "question": "咨询",
     "other": "其他"
   },
+  "category": {
+    "client": "客户",
+    "own": "自研"
+  },
   "priority": {
     "low": "低",
     "normal": "普通",
@@ -366,6 +370,8 @@
     "address": "Git 地址",
     "addressIs": "Git 地址：{{address}}",
     "branch": "默认分支",
+    "category": "分类",
+    "categoryHint": "给甲方做的选「客户」，自己团队的产品选「自研」。",
     "confirmation": "新需求要先经甲方确认",
     "confirmationHint": "给甲方做的项目请打开，自己团队用的可以关掉。",
     "members": "成员",

@@ -4,7 +4,7 @@ import { Markdown, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { BATCH, type Planned, type ProjectSettings, applyPlan, askForPlan, fetchProjects, getPlan, readSetup } from "../shared/contracts";
+import { BATCH, CATEGORIES, type Planned, type ProjectSettings, applyPlan, askForPlan, fetchProjects, getPlan, readSetup } from "../shared/contracts";
 import { useChoice } from "./choice";
 import { forget, peek, take, useKept, useShared } from "./kept";
 import { Button, Field, Heading, IconButton, Options, Problem, type Styles, Switch, Trouble } from "./kit";
@@ -375,7 +375,7 @@ function Change(props: { styles: Styles; change: Planned; set: Partial<ProjectSe
   const names = (ids: readonly number[]) => ids.map(nameOf).join("、") || t("setup.nobody");
   const was = (value: string) => (seen ? t("setup.was", { value }) : undefined);
   const title = t(seen ? "setup.change" : "setup.add", { name: seen?.name ?? set.name ?? "", key: change.key });
-  const { name, repo_url, default_branch, needs_confirmation, member_ids } = set;
+  const { name, repo_url, default_branch, category, needs_confirmation, member_ids } = set;
   return (
     <View style={[styles.event, { gap: 12 }]}>
       <Switch styles={styles} label={title} value={included} disabled={locked} onChange={props.onInclude} />
@@ -388,6 +388,9 @@ function Change(props: { styles: Styles; change: Planned; set: Partial<ProjectSe
             <Text style={styles.muted}>{t("setup.addressIs", { address: repo_url })}</Text>
           )}
           {default_branch !== undefined ? <Field styles={styles} single disabled={locked} label={t("setup.branch")} value={default_branch} onChange={(text) => onEdit({ default_branch: text })} maxLength={200} hint={was(seen?.default_branch ?? "")} /> : null}
+          {category !== undefined ? (
+            <Options styles={styles} disabled={locked} label={t("setup.category")} hint={was(seen?.category ? t(`category.${seen.category}`) : "") ?? t("setup.categoryHint")} value={category} options={CATEGORIES.map((value) => ({ value, label: t(`category.${value}`) }))} onChange={(value) => onEdit({ category: value })} />
+          ) : null}
           {needs_confirmation !== undefined ? (
             <Switch styles={styles} disabled={locked} label={t("setup.confirmation")} hint={was(t(seen?.needs_confirmation ? "setup.on" : "setup.off")) ?? t("setup.confirmationHint")} value={needs_confirmation} onChange={(yes) => onEdit({ needs_confirmation: yes })} />
           ) : null}

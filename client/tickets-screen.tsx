@@ -3,7 +3,7 @@ import { FlatList, TextInput } from "@getpaseo/plugin/client/ui";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, unconfirmed, watchTickets } from "../shared/contracts";
+import { CATEGORIES, CLOSED, OPEN, SCOPES, type Scope, type Status, TICKET_LABEL, type Ticket, inScope, listTickets, unconfirmed, watchTickets } from "../shared/contracts";
 import { canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { keep, take, useKept } from "./kept";
@@ -87,7 +87,12 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
 
   const all = data?.tickets;
   const me = data?.me;
-  const projects = useMemo(() => [...new Map((all ?? []).map(({ project }) => [project.key, project.name]))].map(([value, label]) => ({ value, label })), [all]);
+  // By category too, once there are both. The colon keeps them apart from the keys of projects.
+  const projects = useMemo(() => {
+    const there = CATEGORIES.filter((category) => all?.some(({ project }) => project.category === category));
+    const names = new Map((all ?? []).map(({ project }) => [project.key, project.name]));
+    return [...(there.length > 1 ? there.map((category) => ({ value: `:${category}`, label: t(`category.${category}`) })) : []), ...[...names].map(([value, label]) => ({ value, label }))];
+  }, [all, t]);
   // A project whose last ticket went away no longer filters: nothing hides behind a button that is gone.
   const project = projects.some(({ value }) => value === filters.project) ? filters.project : null;
   const keyword = filters.search.trim().toLowerCase();
@@ -96,7 +101,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
     () =>
       (all ?? [])
         .filter((ticket) => me && inScope(ticket, filters.scope, me))
-        .filter((ticket) => project === null || ticket.project.key === project)
+        .filter((ticket) => project === null || ticket.project.key === project || `:${ticket.project.category}` === project)
         .filter((ticket) => !keyword || `#${ticket.id} ${ticket.title}\n${ticket.content}\n${ticket.submitter ?? ""}`.toLowerCase().includes(keyword)),
     [all, me, filters.scope, project, keyword],
   );

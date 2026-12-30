@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import type { RpcInput } from "@getpaseo/plugin";
 import { z } from "zod";
-import type { Checkout, Left, Person, Planned, ProjectSettings, applyPlan, askForPlan, fetchProjects } from "../shared/contracts";
+import { CATEGORIES, type Checkout, type Left, type Person, type Planned, type ProjectSettings, type applyPlan, type askForPlan, type fetchProjects } from "../shared/contracts";
 import { type TicketApi, ticketApi } from "./api";
 import { ask, draftOf } from "./ask";
 import { type Connection, fail } from "./connection";
@@ -42,10 +42,11 @@ export async function checkouts(paseo: Paseo, known: readonly { key: string; rep
   return found.filter((item) => item !== null);
 }
 
-export const settingsOf = ({ name, repo_url, default_branch, needs_confirmation, members }: SetupProject): ProjectSettings => ({
+export const settingsOf = ({ name, repo_url, default_branch, category, needs_confirmation, members }: SetupProject): ProjectSettings => ({
   name,
   repo_url,
   default_branch,
+  ...(category ? { category } : {}),
   needs_confirmation,
   member_ids: members.map(({ id }) => id),
 });
@@ -60,6 +61,7 @@ const answered = z.object({
         name: z.string().trim().min(1).max(120).optional(),
         repo_url: z.string().max(500).optional(),
         default_branch: z.string().optional(),
+        category: z.enum(CATEGORIES).optional(),
         needs_confirmation: z.boolean().optional(),
         members: z.array(z.string()).optional(),
       }),
@@ -87,6 +89,8 @@ export function planOf(text: string, { projects, people }: Setup, local: readonl
   if (!answer.success) return null;
   const left: Left[] = [];
   const changes = new Map<string, Planned>();
+  // A server from before there were categories leaves them out.
+  const sorts = projects.every(({ category }) => category);
   for (const { key, path, members, ...item } of answer.data.projects) {
     const there = projects.find((project) => project.key === key);
     const folder = path ? local.find((one) => one.path === path) : undefined;
@@ -96,7 +100,7 @@ export function planOf(text: string, { projects, people }: Setup, local: readonl
     else if (path ? !folder || !KEY.test(key) : !there) left.push({ why: "no_project", about: key });
     else {
       const seen = there ? settingsOf(there) : null;
-      const now = seen ?? { name: folder?.name ?? key, repo_url: folder?.repoUrl ?? "", default_branch: folder?.branch ?? "main", needs_confirmation: true, member_ids: [] };
+      const now = seen ?? { name: folder?.name ?? key, repo_url: folder?.repoUrl ?? "", default_branch: folder?.branch ?? "main", ...(sorts ? { category: "client" as const } : {}), needs_confirmation: true, member_ids: [] };
       const { ids, unclear } = idsOf(members, withMembers(people, there ? [there] : []), now.member_ids);
       left.push(...unclear.map((about) => ({ why: "no_person" as const, about })));
       const wanted: ProjectSettings = {
@@ -104,6 +108,8 @@ export function planOf(text: string, { projects, people }: Setup, local: readonl
         repo_url: there && item.repo_url !== undefined ? publicUrl(item.repo_url.trim()) : now.repo_url,
         // The server says when it is no good, and the user corrects it.
         default_branch: item.default_branch?.trim() || now.default_branch,
+        // Not for a server that does not know it.
+        ...(now.category ? { category: item.category ?? now.category } : {}),
         needs_confirmation: item.needs_confirmation ?? now.needs_confirmation,
         member_ids: ids,
       };
@@ -152,11 +158,12 @@ function differences(from: ProjectSettings, to: ProjectSettings): Partial<Projec
 const RULES = [
   "You help to set projects up on a team's ticket server. You only write a proposal: the user looks at it, corrects it and applies it. Do not change any files, do not run anything that does, and do not look for or use tokens.",
   "For a project to add, look into its folder (README, package files, the Git branches) for a name that people of the team would use, and its default branch.",
+  "category is client for work for a client, own for a product of the team itself. When you cannot tell, use client and say so in the notes.",
   "needs_confirmation says that new features wait until a client has agreed to them: true for work for a client, false for a team's own tools. When you cannot tell, leave it true and say so in the notes.",
   "Only name members that the user named or that are listed as people. Leave out of a project that exists whatever should stay as it is; members, when given, is the whole list.",
 ].join("\n");
 const SHAPE = `Answer with this JSON alone:
-{"projects":[{"key":"short-name","path":"/folder/of/a/new/project","name":"…","default_branch":"main","needs_confirmation":true,"members":["…"]}],"notes":"- one short point a line, at most five"}
+{"projects":[{"key":"short-name","path":"/folder/of/a/new/project","name":"…","default_branch":"main","category":"client","needs_confirmation":true,"members":["…"]}],"notes":"- one short point a line, at most five"}
 The notes are only for what the user has to check or decide. Leave out what the list shows anyway.
 Give a path only for a project to add, and none for one that exists. The key is that of a project that exists, or for a new one a short name of lower case letters, digits, - and _.`;
 

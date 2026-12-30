@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Confirmed, type Me, type Person, type Project, type ProjectSettings, type Status, type Ticket, me, person, project, ticket } from "../shared/contracts";
+import { CATEGORIES, type Confirmed, type Me, type Person, type Project, type ProjectSettings, type Status, type Ticket, me, person, project, ticket } from "../shared/contracts";
 import { changed } from "./changes";
 import { type Connection, fail } from "./connection";
 
@@ -63,7 +63,7 @@ export function ticketApi({ url, token }: Connection) {
     return parsed.success ? parsed.data : fail("not_a_ticket_server");
   }
 
-  const setup = z.object({ key: z.string(), name: z.string(), repo_url: z.string(), default_branch: z.string(), needs_confirmation: z.boolean(), active: z.boolean(), members: z.array(person) });
+  const setup = z.object({ key: z.string(), name: z.string(), repo_url: z.string(), default_branch: z.string(), category: z.enum(CATEGORIES).optional(), needs_confirmation: z.boolean(), active: z.boolean(), members: z.array(person) });
 
   const page = z.object({ data: z.array(ticket), next_cursor: z.string().nullable() });
 

@@ -31,7 +31,7 @@ The reporter reads the reasons for asking and for rejecting, and what you mark a
 
 ## What you can do
 
-- See your tickets, those that nobody has taken, or all that you may see, ended ones too. Search them, filter by status and project, and assign from the list. Whatever you may see you may also move and assign, whoever has it; to start work on a colleague's ticket, assign it to yourself first. A card in the sidebar counts the unclaimed ones and yours by status; it can be turned off.
+- See your tickets, those that nobody has taken, or all that you may see, ended ones too. Search them, filter by status, project and category (client work or your own products), and assign from the list. Whatever you may see you may also move and assign, whoever has it; to start work on a colleague's ticket, assign it to yourself first. A card in the sidebar counts the unclaimed ones and yours by status; it can be turned off.
 - See in the list which sessions are running or need you, and talk to a session without leaving its ticket.
 - Create a ticket, or type `/ticket` in a session to have the agent turn the conversation into one, or `/ticket` and a text to start with that. You check the text before it is sent.
 - Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back. When you send it back, your reason can go straight to its session, which then makes the changes.
