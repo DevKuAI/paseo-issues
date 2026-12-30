@@ -144,6 +144,17 @@ test("the session writes the note while the user waits", async () => {
   finish({ status: "idle", lastMessage: "Left: the styles." });
   await vi.waitFor(async () => expect((await prepare(paseo, connection, id)).draft).toEqual({ state: "written", text: "Left: the styles." }));
 
+  // It writes one thing at a time: the answer to one request would be taken for that to another.
+  const both = await another();
+  let end = (_: object) => {};
+  const slow = daemon("idle", () => new Promise((resolve) => (end = resolve)));
+  await askForNote(slow, connection, both);
+  await expect(askForReply(slow, connection, both, "a")).rejects.toThrow("agent_busy");
+  end({ status: "idle", lastMessage: "x" });
+  await vi.waitFor(async () => expect((await prepare(slow, connection, both)).draft?.state).toBe("written"));
+  await askForReply(daemon(), connection, both, "a");
+  await vi.waitFor(() => expect(replyOf(connection, both, "a")?.state).toBe("written"));
+
   await expect(askForNote(daemon("running"), connection, await another())).rejects.toThrow("agent_busy");
   await expect(askForNote(nobody, connection, await another())).rejects.toThrow("no_session");
   await askForNote(daemon("idle", () => Promise.reject(new Error("gone"))), connection, await another());
@@ -157,11 +168,12 @@ test("a session answers on its ticket, and is waited for without the call that a
   waitWith(daemon("idle", async () => ({ status: "idle", lastMessage: "Fixed and checked." })));
   await askForReply(asking, connection, id, "a");
   waitWith(undefined);
-  await vi.waitFor(() => expect(replyOf(connection, id)).toEqual({ state: "written", text: "Fixed and checked." }));
+  await vi.waitFor(() => expect(replyOf(connection, id, "a")).toEqual({ state: "written", text: "Fixed and checked." }));
   expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Write the answer"));
   await expect(askForReply(daemon(), connection, id, "of another ticket")).rejects.toThrow("no_session");
 
   send.mockRejectedValueOnce(new Error("no permission"));
-  await expect(askForReply(daemon(), connection, id, null)).rejects.toThrow("no permission");
-  expect(replyOf(connection, id)?.state).toBe("failed");
+  await expect(askForReply(daemon(), connection, id, "a")).rejects.toThrow("no permission");
+  expect(replyOf(connection, id, "a")?.state).toBe("failed");
+  expect(replyOf(connection, id, "b")).toBeNull(); // another session on the same ticket has its own
 });

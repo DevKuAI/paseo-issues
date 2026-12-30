@@ -91,7 +91,7 @@ export function ReplyPill(props: PluginComposerPillItemProps & { openSettings():
   if (ticket) return <Reply {...props} ticket={ticket} styles={styles} />;
   return (
     <>
-      <ComposerPill icon="Link" label={t("link.pill")} title={t("link.title")} onPress={() => setLinking(true)} />
+      <ComposerPill icon="Link" label={t("link.pill")} onPress={() => setLinking(true)} />
       {linking ? (
         <LinkModal
           styles={styles}
@@ -131,8 +131,9 @@ function Reply({ agentId, openSettings, ticket, styles }: { agentId: string; ope
           action={action}
           work={null}
           canTell={false}
-          canWrite
           writer={agentId}
+          auto
+          beside={agentId}
           onClose={close}
           onDone={() => {
             close();

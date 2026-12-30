@@ -7,10 +7,10 @@ import { askForNote, assign, prepare } from "./server/handover";
 import { link, unlink } from "./server/link";
 import { begin, poll } from "./server/login";
 import { localPath, matchedPath } from "./server/projects";
-import { askForReply, replyOf } from "./server/reply";
+import { askForReply, forgetReply, replyOf } from "./server/reply";
 import { draftFrom, forgetDraft, readDraft } from "./server/new-ticket";
 import { ownLabels } from "./server/owned";
-import { type Paseo, choices, sessionsOf, ticketOf } from "./server/sessions";
+import { choices, sessionsOf, submittedBy, ticketOf, type Paseo } from "./server/sessions";
 import { apply, askPlan, checkouts, fetchMissing, readPlan } from "./server/setup";
 import { start } from "./server/start";
 import { ticketTools } from "./server/tools";
@@ -46,6 +46,7 @@ import {
   moveTicket,
   preferences,
   pollLogin,
+  dropReply,
   getReply,
   prepareHandover,
   pushWork,
@@ -132,8 +133,9 @@ export default function contribute(server: PluginServerContext) {
     ]);
     return { ticket, me, localPath: localPath(url, ticket.project, projectPaths, projects), sessions };
   });
-  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic }) => {
+  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic, agentId }, { paseo }) => {
     await ticketApi(await sameServer(url)).move(id, status, note, isPublic);
+    if (agentId && status === "review") await submittedBy(paseo, url, id, agentId);
     return {};
   });
   server.handle(commentTicket, async ({ server: url, id, body, public: isPublic }) => {
@@ -175,11 +177,11 @@ export default function contribute(server: PluginServerContext) {
     await ticketApi(await sameServer(url)).confirm(id, version, confirmation, title, content);
     return {};
   });
-  server.handle(writeDraft, async ({ agentId, language }, { paseo }) => {
-    await draftFrom(paseo, await requireConnection(), agentId, language);
+  server.handle(writeDraft, async ({ server: url, agentId, language }, { paseo }) => {
+    await draftFrom(paseo, await sameServer(url), agentId, language);
     return {};
   });
-  server.handle(getDraft, async ({ agentId }, { paseo }) => readDraft(paseo, await requireConnection(), agentId));
+  server.handle(getDraft, async ({ server: url, agentId }, { paseo }) => readDraft(paseo, await sameServer(url), agentId));
 
   server.handle(linkSession, async ({ server: url, id, agentId }, { paseo }) => {
     await link(paseo, await sameServer(url), id, agentId);
@@ -193,7 +195,11 @@ export default function contribute(server: PluginServerContext) {
     await askForReply(paseo, await sameServer(url), id, agentId);
     return {};
   });
-  server.handle(getReply, async ({ server: url, id }) => ({ draft: replyOf(await sameServer(url), id) }));
+  server.handle(getReply, async ({ server: url, id, agentId }) => ({ draft: replyOf(await sameServer(url), id, agentId) }));
+  server.handle(dropReply, async ({ server: url, id, agentId }) => {
+    forgetReply(await sameServer(url), id, agentId);
+    return {};
+  });
 
   server.handle(prepareHandover, async ({ server: url, id }, { paseo }) => prepare(paseo, await sameServer(url), id));
   server.handle(writeHandover, async ({ server: url, id }, { paseo }) => {

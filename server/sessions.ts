@@ -47,6 +47,12 @@ const lastOf = ({ createdAt, metadata }: { createdAt: string; metadata?: Record<
   return typeof submitted === "string" && submitted > createdAt ? submitted : createdAt;
 };
 
+/** Notes that the work of this session was submitted. It only tells sessions apart: the ticket has moved by now. */
+export async function submittedBy(paseo: Paseo, url: string, id: number, agentId: string): Promise<void> {
+  if (ticketOf((await ownLabels(agentId)) ?? undefined, url) !== id) return;
+  await paseo.agents.ref(agentId).setMetadata({ [SUBMITTED]: new Date().toISOString() }).catch(() => undefined);
+}
+
 type Snapshot = Awaited<ReturnType<Paseo["providers"]["waitForReady"]>>["entries"];
 type Profile = NonNullable<Awaited<ReturnType<Paseo["config"]["get"]>>["config"]["agentProfiles"]>[number];
 export type LaunchConfig = Parameters<Paseo["agents"]["create"]>[0]["config"];

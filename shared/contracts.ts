@@ -185,9 +185,11 @@ export const prepareHandover = defineRpc({
 export const linkSession = defineRpc({ name: "sessions.link", input: which.extend({ agentId: z.string() }), output: z.object({}) });
 export const unlinkSession = defineRpc({ name: "sessions.unlink", input: z.object({ agentId: z.string() }), output: z.object({}) });
 
-/** Has a session of the ticket write what to answer on it, and what it wrote. */
-export const writeReply = defineRpc({ name: "reply.write", input: which.extend({ agentId: z.string().nullable() }), output: z.object({}) });
-export const getReply = defineRpc({ name: "reply.get", input: which, output: z.object({ draft: draft.nullable() }) });
+const inSession = which.extend({ agentId: z.string() });
+/** Has a session of the ticket write what to answer on it, reads what it wrote, and is done with that. */
+export const writeReply = defineRpc({ name: "reply.write", input: inSession, output: z.object({}) });
+export const getReply = defineRpc({ name: "reply.get", input: inSession, output: z.object({ draft: draft.nullable() }) });
+export const dropReply = defineRpc({ name: "reply.drop", input: inSession, output: z.object({}) });
 
 export const writeHandover = defineRpc({ name: "handover.write", input: which, output: z.object({}) });
 
@@ -256,11 +258,11 @@ export const createTicket = defineRpc({
   output: z.object({ id: z.number(), contextAdded: z.boolean() }),
 });
 
-export const writeDraft = defineRpc({ name: "draft.write", input: z.object({ agentId: z.string(), /** Its name, for the agent. */ language: z.string().max(50) }), output: z.object({}) });
+export const writeDraft = defineRpc({ name: "draft.write", input: z.object({ server: z.string(), agentId: z.string(), /** Its name, for the agent. */ language: z.string().max(50) }), output: z.object({}) });
 
 const newTicketDraft = z.object({ state: draft.shape.state.nullable(), title: z.string(), content: z.string(), context: z.string(), type: z.enum(TYPES).nullable(), project: z.string().nullable() });
 export type NewTicketDraft = z.infer<typeof newTicketDraft>;
-export const getDraft = defineRpc({ name: "draft.get", input: z.object({ agentId: z.string() }), output: newTicketDraft });
+export const getDraft = defineRpc({ name: "draft.get", input: z.object({ server: z.string(), agentId: z.string() }), output: newTicketDraft });
 
 const session = z.object({ agentId: z.string(), title: z.string().nullable(), status: z.string() });
 export type Session = z.infer<typeof session>;
@@ -274,7 +276,7 @@ export const getTicket = defineRpc({
 
 export const moveTicket = defineRpc({
   name: "tickets.move",
-  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean() }),
+  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), /** The session it is done from. */ agentId: z.string().optional() }),
   output: z.object({}),
 });
 

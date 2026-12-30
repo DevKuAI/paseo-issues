@@ -1,6 +1,6 @@
 import type { Draft } from "../shared/contracts";
 import { ticketApi } from "./api";
-import { ask, draftOf } from "./ask";
+import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
 import { describe } from "./prompt";
 import { type Paseo, labelOf, sessionsOf } from "./sessions";
@@ -12,15 +12,16 @@ const ASK = [
   "Do not change any files and do not use the ticket_ tools. Answer with that text alone, in Markdown and in the language of the ticket.",
 ].join("\n");
 
-const keyOf = (connection: Connection, id: number) => `reply to ${labelOf(connection.url, id)}`;
+/** Of each session its own: two may be on one ticket. */
+const keyOf = (connection: Connection, id: number, agentId: string) => `reply to ${labelOf(connection.url, id)} from ${agentId}`;
 
-/** Asks a session of the ticket for the answer, and returns while it writes: the one named, else the newest. */
-export async function askForReply(paseo: Paseo, connection: Connection, id: number, agentId: string | null): Promise<void> {
+/** Asks a session of the ticket for the answer, and returns while it writes. */
+export async function askForReply(paseo: Paseo, connection: Connection, id: number, agentId: string): Promise<void> {
   const ticket = await ticketApi(connection).ticket(id);
-  const sessions = await sessionsOf(paseo, connection.url, id);
-  const session = agentId ? sessions.find((one) => one.agentId === agentId) : sessions[0];
+  const session = (await sessionsOf(paseo, connection.url, id)).find((one) => one.agentId === agentId);
   if (!session) return fail("no_session");
-  await ask(paseo, session, keyOf(connection, id), `${ASK}\n\nThe ticket as it is now:\n\n${describe(ticket)}`);
+  await ask(paseo, session, keyOf(connection, id, agentId), `${ASK}\n\nThe ticket as it is now:\n\n${describe(ticket)}`);
 }
 
-export const replyOf = (connection: Connection, id: number): Draft | null => draftOf(keyOf(connection, id));
+export const replyOf = (connection: Connection, id: number, agentId: string): Draft | null => draftOf(keyOf(connection, id, agentId));
+export const forgetReply = (connection: Connection, id: number, agentId: string): void => forget(keyOf(connection, id, agentId));

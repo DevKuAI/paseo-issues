@@ -75,8 +75,8 @@ function Form(props: Props & ProjectList) {
 
   const readDraft = useRpc(getDraft);
   const draft = useQuery({
-    queryKey: ["paseo-issues", "draft", agentId],
-    queryFn: () => readDraft({ agentId: agentId ?? "" }),
+    queryKey: ["paseo-issues", "draft", server, agentId],
+    queryFn: () => readDraft({ server, agentId: agentId ?? "" }),
     enabled: agentId !== null,
     refetchInterval: ({ state }) => (state.data?.state === "writing" ? 2_000 : false),
     gcTime: 0,
@@ -84,7 +84,7 @@ function Form(props: Props & ProjectList) {
   });
   const ask = useRpc(writeDraft);
   const write = useMutation({
-    mutationFn: () => ask({ agentId: agentId ?? "", language: t("create.language") }),
+    mutationFn: () => ask({ server, agentId: agentId ?? "", language: t("create.language") }),
     onSuccess: () => draft.refetch(),
   });
   // The first time, nothing is there yet: the user came here to have it written.

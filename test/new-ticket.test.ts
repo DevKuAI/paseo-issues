@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { draftFrom, forgetDraft, readDraft } from "../server/new-ticket";
+import { draftFrom, forgetDraft, partsOf, readDraft } from "../server/new-ticket";
 import type { Paseo } from "../server/sessions";
 import { ticket } from "./fixtures";
 
@@ -55,4 +55,19 @@ test("a session writes a ticket for the project it works in", async () => {
   expect(await wrote(tags("other", "bug"))).toEqual({ state: "written", title: "Export times out", type: "bug", project: "other", content: "Ends a `</content>` early.\n\n- a", context: "Tried </context> twice.\n\nDecided b." });
   expect(await wrote(tags("gone", "wish"))).toMatchObject({ type: null, project: "shop" });
   expect(await wrote("<title>Only this</title>\n<content>And that</content>")).toMatchObject({ title: "Only this", content: "And that", context: "", project: "shop" });
+});
+
+test("the context never ends up in the content", () => {
+  const secret = "Only for the team.";
+  for (const answer of [
+    `T\n<content>Text</content>\n<context>${secret}</context>`,
+    `<title>T</title>\n<content>Text</content><context>${secret}`,
+    `# T\n\nText\n\n<context>${secret}</context>`,
+    `<title>T</title>\nText\n<context>${secret}</context>\n\`\`\``,
+  ]) {
+    expect(partsOf(answer)).toMatchObject({ title: "T", context: expect.stringContaining(secret) });
+    expect(partsOf(answer).content).toContain("Text");
+    expect(partsOf(answer).content).not.toContain(secret);
+  }
+  expect(partsOf("<title>T</title><content>Names `<context>` itself</content>\n<context>C</context>")).toMatchObject({ content: "Names `<context>` itself", context: "C" });
 });

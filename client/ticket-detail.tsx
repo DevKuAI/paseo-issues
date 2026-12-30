@@ -4,7 +4,7 @@ import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, useToast } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
-import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, getReply, getTicket, getWork, isWorkOf, mergeWork, moveTicket, unconfirmed, writeReply } from "../shared/contracts";
+import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, dropReply, getReply, getTicket, getWork, isWorkOf, mergeWork, moveTicket, unconfirmed, writeReply } from "../shared/contracts";
 import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { ConfirmModal } from "./confirm-modal";
@@ -202,7 +202,8 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
           action={acting}
           work={work}
           canTell={sessions.length > 0 && ticket.assignee?.id === me.id}
-          canWrite={sessions.length > 0}
+          writer={props.beside ?? sessions[0]?.agentId}
+          beside={props.beside}
           onClose={() => setActing(null)}
           onDone={changed}
         />
@@ -267,48 +268,59 @@ function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
 /** What a session may write the text for: what was done, and what there is to say. */
 const WRITTEN: readonly Action["name"][] = ["submit", "comment", "approve", "close", "done"];
 
-/** A text that a session of the ticket writes, put below what the user has typed. `first` is asked right away. */
-function useWriter(target: { server: string; id: number }, first: string | undefined, setNote: (change: (typed: string) => string) => void) {
+/**
+ * A text that a session of the ticket writes. It is used once: opened again, the dialog shows what the user
+ * made of it, or goes on waiting. `auto` asks for it when the dialog opens with nothing in it.
+ */
+function useWriter(target: { server: string; id: number; agentId: string }, auto: boolean, draftKey: string, note: string, setNote: (text: string) => void) {
   const { t, problem } = useWords();
+  const enabled = Boolean(target.agentId);
   const ask = useRpc(writeReply);
   const read = useRpc(getReply);
-  const [asked, setAsked] = useState(false);
-  // Each time reads anew, not what was written the time before.
-  const [round, setRound] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const { mutate, isPending, isIdle, error } = useMutation({
-    onMutate: () => setFailed(false),
-    mutationFn: (agentId: string | null) => ask({ ...target, agentId }),
-    onSuccess: () => {
-      setRound((n) => n + 1);
-      setAsked(true);
-    },
+  const drop = useRpc(dropReply);
+  const [used, setUsed] = useKept(`${draftKey}used`, "");
+  const reply = useQuery({
+    queryKey: [...QUERY_KEY, "reply", target.server, target.id, target.agentId],
+    queryFn: () => read(target),
+    enabled,
+    refetchInterval: ({ state }) => (state.data?.draft?.state === "writing" ? 2_000 : false),
+    gcTime: 0,
+    retry: false,
   });
-  const reply = useQuery({ queryKey: [...QUERY_KEY, "reply", target.server, target.id, round], queryFn: () => read(target), enabled: asked, refetchInterval: 2_000, gcTime: 0, retry: false });
-  const draft = asked ? reply.data?.draft : null;
+  const { mutate, isPending, isIdle, error } = useMutation({ mutationFn: () => ask(target), onSuccess: () => reply.refetch() });
+  const draft = reply.data?.draft;
+  const wanted = auto && enabled && draft === null && isIdle && !note.trim();
   useEffect(() => {
-    if (first && isIdle) mutate(first);
-  }, [first, isIdle, mutate]);
+    if (wanted) mutate();
+  }, [wanted, mutate]);
+  const text = draft?.state === "written" ? draft.text : "";
   useEffect(() => {
-    if (!draft || draft.state === "writing") return;
-    setAsked(false);
-    if (draft.state === "written") setNote((typed) => [typed.trim(), draft.text].filter(Boolean).join("\n\n"));
-    else setFailed(true);
-  }, [draft, setNote]);
-  return { writing: isPending || asked, write: () => mutate(null), error: failed ? t("reply.failed") : error ? problem(error) : null };
+    if (!text || text === used) return;
+    setUsed(text);
+    // Written anew, it takes the place of what it wrote before, and stands below what the user typed.
+    setNote(!note.trim() || note === used ? text : `${note.trim()}\n\n${text}`);
+  }, [text, used, note, setUsed, setNote]);
+  // After a restart of the daemon nothing is being written any more.
+  const lost = !isIdle && !isPending && !error && draft === null;
+  return {
+    writing: enabled && !reply.isError && (isPending || wanted || draft?.state === "writing" || (auto && reply.isPending)),
+    write: () => mutate(),
+    done: () => void (enabled && drop(target).catch(() => undefined)),
+    error: reply.error ? problem(reply.error) : error ? problem(error) : lost || draft?.state === "failed" ? t("reply.failed") : null,
+  };
 }
 
-export function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; action: Action; work: Result | null; canTell: boolean; /** Whether a session is there to write the text. */ canWrite: boolean; /** The session that writes it right away. */ writer?: string; onClose(): void; onDone(): void }) {
+export function ActionModal(props: { styles: Styles; server: string; ticket: Ticket; action: Action; work: Result | null; canTell: boolean; /** The session that can write the text, and does right away with `auto`. */ writer?: string; auto?: boolean; /** The session that the dialog stands above or beside. */ beside?: string; onClose(): void; onDone(): void }) {
   const { styles, action } = props;
   const { t, word, problem } = useWords();
   const toast = useToast();
-  const draft = `act:${props.server}#${props.ticket.id}:${action.name}`;
-  const [note, setNote] = useKept(draft, "");
+  const draft = `act:${props.server}#${props.ticket.id}:${action.name}:${props.writer ?? ""}:`;
+  const [note, setNote] = useKept(`${draft}note`, "");
   const input = useRef<TextInput>(null);
   const [isPublic, setPublic] = useState(false);
   const [missing, setMissing] = useState(false);
-  const writer = useWriter({ server: props.server, id: props.ticket.id }, props.writer, setNote);
-  const writes = props.canWrite && WRITTEN.includes(action.name);
+  const writes = WRITTEN.includes(action.name) ? (props.writer ?? "") : "";
+  const writer = useWriter({ server: props.server, id: props.ticket.id, agentId: writes }, props.auto ?? false, draft, note, setNote);
   const move = useRpc(moveTicket);
   const comment = useRpc(commentTicket);
   const merge = useRpc(mergeWork);
@@ -337,7 +349,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
         await merge({ ...target, branch, head, base });
         setMerged(true);
       }
-      await move({ ...target, status: action.to, note: note.trim(), public: told }).catch((error) => {
+      await move({ ...target, status: action.to, note: note.trim(), public: told, agentId: props.beside }).catch((error) => {
         throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
       });
       // The ticket has moved by now, so a session that cannot be told does not undo it.
@@ -346,6 +358,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
     },
     onSuccess: (warning) => {
       forget(draft);
+      writer.done();
       const { id } = props.ticket;
       if (warning) toast.show(warning, { variant: "warning", durationMs: 15_000 });
       else toast.show(action.to ? t("done.moved", { id, status: word("status", action.to) }) : t("done.commented", { id }), { variant: "success" });
@@ -392,6 +405,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
             label={t("cancel")}
             onPress={() => {
               forget(draft);
+              writer.done();
               props.onClose();
             }}
           />

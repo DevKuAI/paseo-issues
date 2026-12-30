@@ -33,26 +33,47 @@ export async function draftFrom(paseo: Paseo, connection: Connection, agentId: s
   await ask(paseo, session, keyOf(connection, agentId), request(language, projects, await projectOf(session.cwd, projects)));
 }
 
-/** What stands in a tag of the answer, up to its first end, or to `end`: the long texts may name a tag themselves. */
-const inside = (text: string, tag: string, end = `</${tag}>`) => new RegExp(`<${tag}>([\\s\\S]*?)${end}`, "u").exec(text)?.[1]?.trim() ?? "";
-const line = (text: string) => text.replace(/^#+\s*|\*\*/gu, "").replace(/\s+/gu, " ").trim().slice(0, 255);
+const line = (text: string) => text.replace(/<\/?[a-z]+>/gu, "").replace(/^\s*#+\s*|\*\*/gu, "").replace(/\s+/gu, " ").trim().slice(0, 255);
+/** What stands in a tag, up to its last end: a long text may name the tag itself. */
+const inside = (text: string, tag: string): string => {
+  const from = text.indexOf(`<${tag}>`);
+  const to = text.lastIndexOf(`</${tag}>`);
+  return from >= 0 && to > from ? text.slice(from + tag.length + 2, to).trim() : "";
+};
+
+/**
+ * The parts of an answer. The context is cut off first, whatever else is amiss: it is for the team, and must
+ * not end up in the content. An agent may not keep to the tags: then the first line is the title, and the
+ * user sorts out the rest.
+ */
+export function partsOf(answer: string): { title: string; content: string; context: string; type: string; project: string } {
+  const text = answer.trim();
+  const at = /<\/content>\s*<context>/u.exec(text);
+  const cut = at ? at.index + at[0].length - "<context>".length : text.indexOf("<context>");
+  const [said, known] = cut < 0 ? [text, ""] : [text.slice(0, cut).trim(), text.slice(cut)];
+  const head = said.split("<content>")[0] ?? "";
+  const [first = "", ...rest] = said.split("\n");
+  return {
+    title: line(inside(head, "title")) || line(first),
+    content: inside(said, "content") || rest.join("\n").trim(),
+    context: inside(known, "context") || known.replace("<context>", "").trim(),
+    type: inside(head, "type"),
+    project: inside(head, "project"),
+  };
+}
 
 /** What the session wrote so far. The project is the one it names, else that of its folder. */
 export async function readDraft(paseo: Paseo, connection: Connection, agentId: string): Promise<NewTicketDraft> {
   const nothing = { title: "", content: "", context: "", type: null, project: null };
   const draft = draftOf(keyOf(connection, agentId));
   if (draft?.state !== "written") return { ...nothing, state: draft?.state ?? null };
-  const text = draft.text.trim();
-  // An agent may not keep to the tags: then the first line is the title, and the user sorts out the rest.
-  const [first = "", ...rest] = text.split("\n");
-  const [title, content] = [line(inside(text, "title")), inside(text, "content", "</content>\\s*<context>") || inside(text, "content")];
+  const { type, project, ...texts } = partsOf(draft.text);
   const [{ cwd }, projects] = await Promise.all([sessionOf(paseo, agentId), ticketApi(connection).projects()]);
-  const named = inside(text, "project");
   return {
     state: "written",
-    ...(title && content ? { title, content, context: inside(text, "context", "</context>\\s*(?:```\\s*)?$") || inside(text, "context") } : { title: line(first), content: rest.join("\n").trim(), context: "" }),
-    type: TYPES.find((type) => type === inside(text, "type")) ?? null,
-    project: projects.find(({ key }) => key === named)?.key ?? (await projectOf(cwd, projects)),
+    ...texts,
+    type: TYPES.find((one) => one === type) ?? null,
+    project: projects.find(({ key }) => key === project)?.key ?? (await projectOf(cwd, projects)),
   };
 }
 
