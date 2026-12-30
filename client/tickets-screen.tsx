@@ -68,10 +68,10 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const [creating, setCreating] = useState(false);
   const [assigning, setAssigning] = useState<Ticket | null>(null);
   // Opening another screen leaves this one alive behind it, params and all: it has to know that its dialog is over.
-  const asked = params.draftFrom ?? params.create;
+  const asked = params.create;
   const [settled, setSettled] = useState<string | undefined>();
   if (!asked && settled) setSettled(undefined);
-  const origin: Origin | null = asked && asked !== settled ? { agentId: params.draftFrom, given: params.create } : creating ? {} : null;
+  const origin: Origin | null = asked && asked !== settled ? { given: params.create } : creating ? {} : null;
   const closeNew = () => {
     setCreating(false);
     setSettled(asked);

@@ -197,7 +197,7 @@ export async function askPlan(input: RpcInput<typeof askForPlan>, connection: Co
   const agent = paseo.agents.ref(agentId);
   if (!(await agent.refresh().catch(() => null))) return fail("no_session");
   const plan = `plan ${randomUUID()}`;
-  ask(paseo, { agentId, status: agent.status }, plan, planRequest(input.request, setup, local, input.language));
+  await ask(paseo, { agentId, status: agent.status }, plan, planRequest(input.request, setup, local, input.language));
   plans.set(plan, { url: connection.url, agentId, paths: local.map(({ path }) => path) });
   return { plan };
 }

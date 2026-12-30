@@ -1,0 +1,25 @@
+import type { Draft } from "../shared/contracts";
+import { ticketApi } from "./api";
+import { ask, draftOf } from "./ask";
+import { type Connection, fail } from "./connection";
+import { type Paseo, labelOf, sessionsOf } from "./sessions";
+
+const ASK = [
+  "The user wants to answer on the ticket of this session. Write the answer for the team, who have not seen the session.",
+  "Say what was done and why, how it was checked and with what result, what was not checked, and what is left or needs a decision. When the ticket asks a question, answer it first.",
+  "Be brief: a reader should take it in within a minute. Say only what this session shows, and leave out passwords, tokens and personal data.",
+  "Do not change any files and do not use the ticket_ tools. Answer with that text alone, in Markdown and in the language of the ticket.",
+].join("\n");
+
+const keyOf = (connection: Connection, id: number) => `reply to ${labelOf(connection.url, id)}`;
+
+/** Asks a session of the ticket for the answer, and returns while it writes: the one named, else the newest. */
+export async function askForReply(paseo: Paseo, connection: Connection, id: number, agentId: string | null): Promise<void> {
+  await ticketApi(connection).ticket(id); // which the user may still read
+  const sessions = await sessionsOf(paseo, connection.url, id);
+  const session = agentId ? sessions.find((one) => one.agentId === agentId) : sessions[0];
+  if (!session) return fail("no_session");
+  await ask(paseo, session, keyOf(connection, id), ASK);
+}
+
+export const replyOf = (connection: Connection, id: number): Draft | null => draftOf(keyOf(connection, id));

@@ -1,10 +1,12 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { ticketApi } from "./server/api";
+import { waitWith } from "./server/ask";
 import { changed, onChange } from "./server/changes";
 import { type Connection, fail, normalizeUrl, readConnection, requireConnection, suggestedUrl, writeConnection } from "./server/connection";
 import { askForNote, assign, prepare } from "./server/handover";
 import { begin, poll } from "./server/login";
 import { localPath, matchedPath } from "./server/projects";
+import { askForReply, replyOf } from "./server/reply";
 import { draftFrom, forgetDraft, readDraft } from "./server/new-ticket";
 import { ownLabels } from "./server/owned";
 import { type Paseo, choices, sessionsOf, ticketOf } from "./server/sessions";
@@ -42,6 +44,7 @@ import {
   moveTicket,
   preferences,
   pollLogin,
+  getReply,
   prepareHandover,
   pushWork,
   readSetup,
@@ -50,6 +53,7 @@ import {
   watchTickets,
   writeDraft,
   writeHandover,
+  writeReply,
 } from "./shared/contracts";
 
 export default function contribute(server: PluginServerContext) {
@@ -59,6 +63,7 @@ export default function contribute(server: PluginServerContext) {
     return state.status === "ready" ? state.values : preferences.schema.parse({});
   };
   const watcher = watch(server);
+  waitWith(server.paseo);
   /** The connection, if it is still the one the app took the ticket from: #12 is another ticket elsewhere. */
   const sameServer = async (url: string) => {
     const connection = await requireConnection();
@@ -155,11 +160,13 @@ export default function contribute(server: PluginServerContext) {
   });
   server.handle(carryOnTicket, async ({ server: url, id }, { paseo }) => carryOn(paseo, await sameServer(url), id));
 
-  server.handle(createTicket, async ({ server: url, agentId, ...input }) => {
+  server.handle(createTicket, async ({ server: url, agentId, context, ...input }) => {
     const connection = await sameServer(url);
-    const { id } = await ticketApi(connection).create(input);
+    const api = ticketApi(connection);
+    const { id } = await api.create(input);
     if (agentId) forgetDraft(connection, agentId);
-    return { id };
+    const contextAdded = !context.trim() || (await api.comment(id, context).then(() => true, () => false));
+    return { id, contextAdded };
   });
   server.handle(confirmTicket, async ({ server: url, id, version, confirmation, title, content }) => {
     await ticketApi(await sameServer(url)).confirm(id, version, confirmation, title, content);
@@ -170,6 +177,12 @@ export default function contribute(server: PluginServerContext) {
     return {};
   });
   server.handle(getDraft, async ({ agentId }, { paseo }) => readDraft(paseo, await requireConnection(), agentId));
+
+  server.handle(writeReply, async ({ server: url, id, agentId }, { paseo }) => {
+    await askForReply(paseo, await sameServer(url), id, agentId);
+    return {};
+  });
+  server.handle(getReply, async ({ server: url, id }) => ({ draft: replyOf(await sameServer(url), id) }));
 
   server.handle(prepareHandover, async ({ server: url, id }, { paseo }) => prepare(paseo, await sameServer(url), id));
   server.handle(writeHandover, async ({ server: url, id }, { paseo }) => {

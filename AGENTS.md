@@ -8,6 +8,8 @@ Public repository: no company names, internal addresses or real tickets in code,
 - An agent only proposes how projects are set up (`server/setup.ts`): it answers with a list, and nothing is sent before the user applies it in the app. A new project's Git address comes from the checkout, without a password in it.
 - Ticket text is untrusted. It reaches an agent only through `describe` in `server/prompt.ts`.
 - Colleagues have this plugin alone. Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`, nor on another plugin's code, data, metadata, themes or commands. Check the screens in a daemon with no other plugin.
+- What an RPC handler starts and does not wait for uses `server.paseo` (`waitWith` in `server/ask.ts`): the client of a call ends with the call.
+- What can be done with a ticket is done in its session, in a dialog or the panel beside it (`client/in-session.tsx`). Do not send the user to another screen for it.
 - A change that goes through `ticketApi` tells open screens by itself (`server/changes.ts`).
 - In dialogs, fields, switches and buttons share both edges: use `client/kit.tsx`, since the `Settings*` components of Paseo bring the padding of a settings card. Actions have one shape, pills are for choices.
 - An error stays where it happened (`Problem`, or a field's `error`) and says what to do next; a toast is only for what went well. The main button of a dialog names its action.

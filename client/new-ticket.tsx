@@ -8,7 +8,7 @@ import { type Confirmed, PRIORITIES, TYPES, createTicket, getDraft, listProjects
 import { useConfirmation } from "./confirmation";
 import { openDraft } from "./drafts";
 import { forget, useKept } from "./kept";
-import { Button, Field, Options, Problem, type Styles } from "./kit";
+import { Button, Field, Options, Problem, type Styles, Switch } from "./kit";
 import { useWords } from "./messages";
 
 const MAX_TITLE = 255;
@@ -64,6 +64,8 @@ function Form(props: Props & ProjectList) {
   const [priority, setPriority] = useKept<(typeof PRIORITIES)[number]>(`${draftKey}priority`, "normal");
   const [title, setTitle] = useKept(`${draftKey}title`, "");
   const [content, setContent] = useKept(`${draftKey}content`, "");
+  const [context, setContext] = useKept(`${draftKey}context`, "");
+  const [withContext, setWithContext] = useKept(`${draftKey}withContext`, true);
   const titleRef = useRef<TextInput>(null);
   const contentRef = useRef<TextInput>(null);
   const projectRef = useRef<View>(null);
@@ -95,25 +97,29 @@ function Form(props: Props & ProjectList) {
   const [used, setUsed] = useKept(`${draftKey}used`, "");
   const written = draft.data?.state === "written" ? draft.data : null;
   useEffect(() => {
-    const text = written && JSON.stringify([written.title, written.content]);
+    const text = written && JSON.stringify([written.title, written.content, written.context]);
     if (!written || !text || text === used) return;
     setUsed(text);
     setTitle(written.title);
     setContent(written.content);
+    setContext(written.context);
+    if (written.type) setType(written.type);
     setProject((chosen) => chosen ?? written.project);
-  }, [written, used, setUsed, setTitle, setContent, setProject]);
+  }, [written, used, setUsed, setTitle, setContent, setContext, setType, setProject]);
   const writing = agentId !== null && !draft.isError && !write.isError && (draft.isPending || write.isPending || state === "writing" || (state === null && isIdle));
 
   const make = useRpc(createTicket);
   const send = useMutation({
     mutationFn: async ({ chosen, confirmed }: { chosen: string; confirmed: Confirmed | null }) => {
-      const { id } = await make({ server, project: chosen, type, priority, title: title.trim(), content: content.trim(), confirmation: confirmed, agentId });
-      return { server, id };
+      const said = withContext && context.trim() ? `**${t("create.context")}**\n\n${context.trim()}` : "";
+      const { id, contextAdded } = await make({ server, project: chosen, type, priority, title: title.trim(), content: content.trim(), confirmation: confirmed, context: said, agentId });
+      return { server, id, contextAdded };
     },
     onSuccess: (made) => {
       forget(draftKey);
-      toast.show(t("done.created", { id: made.id }), { variant: "success" });
-      props.onCreated(made);
+      if (made.contextAdded) toast.show(t("done.created", { id: made.id }), { variant: "success" });
+      else toast.show(t("create.contextLost", { id: made.id }), { variant: "error" });
+      props.onCreated({ server: made.server, id: made.id });
     },
   });
   // Checked on press, so that the button never sits dead without saying why.
@@ -156,6 +162,12 @@ function Form(props: Props & ProjectList) {
         disabled={writing}
         hint={written ? t("create.check") : undefined}
       />
+      {written?.context || context ? (
+        <>
+          <Switch styles={styles} label={t("create.withContext")} hint={t("create.contextHint")} value={withContext} onChange={setWithContext} />
+          {withContext ? <Field styles={styles} label={t("create.context")} value={context} onChange={setContext} disabled={writing} /> : null}
+        </>
+      ) : null}
       <View style={{ gap: 4 }}>
         <Options styles={styles} firstRef={projectRef} error={missing(t("create.needProject"), !project)} label={t("create.project")} value={project} options={all.map(({ key, name }) => ({ value: key, label: name }))} onChange={setProject} />
         {!all.length ? <Text style={styles.muted}>{t("settings.noProjects")}</Text> : null}

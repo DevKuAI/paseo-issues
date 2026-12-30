@@ -35,7 +35,7 @@ export async function prepare(paseo: Paseo, connection: Connection, id: number) 
 export async function askForNote(paseo: Paseo, connection: Connection, id: number): Promise<void> {
   const session = await sessionFor(paseo, connection, await ticketApi(connection).ticket(id));
   if (!session) return fail("no_session");
-  ask(paseo, session, labelOf(connection.url, id), ASK);
+  await ask(paseo, session, labelOf(connection.url, id), ASK);
 }
 
 /** Gives a ticket to someone. The branch goes to origin first: once the colleague hears of it, it has to be there. */

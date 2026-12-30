@@ -1,39 +1,29 @@
-import { type PluginAgentCommandContext, type PluginClientContext, type PluginComposerPillItemProps, type PluginScreenProps, type PluginSurfaceProps, useAgent } from "@getpaseo/plugin/client";
-import { ComposerPill } from "@getpaseo/plugin/client/ui";
-import { messages, useWords } from "./client/messages";
+import type { PluginAgentCommandContext, PluginAgentPanelProps, PluginClientContext, PluginComposerPillItemProps, PluginScreenProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { messages } from "./client/messages";
 import { give } from "./client/drafts";
-import { keep } from "./client/kept";
+import { ReplyPill, TicketPanel, TicketPill, makingKey } from "./client/in-session";
+import { keep, share } from "./client/kept";
 import { SettingsScreen } from "./client/settings-screen";
 import type { GivenSetup } from "./client/setup-screen";
 import { TicketsSidebar } from "./client/sidebar";
 import { TicketsScreen } from "./client/tickets-screen";
-import { TICKET_LABEL } from "./shared/contracts";
-
-/** Leads from a session back to its ticket. */
-function TicketPill({ agentId, openScreen }: PluginComposerPillItemProps) {
-  const { t } = useWords();
-  const label = useAgent(agentId, (agent) => agent.labels[TICKET_LABEL]);
-  if (!label) return null;
-  const at = label.lastIndexOf("#");
-  const [server, id] = [label.slice(0, at), label.slice(at + 1)];
-  return <ComposerPill icon="Ticket" label={t("ticketNumber", { id })} onPress={() => openScreen({ screenId: "tickets", params: { server, id } })} />;
-}
 
 export default function contribute(client: PluginClientContext) {
   const openSettings = () => client.openSettings("settings");
   const Settings = (props: PluginSurfaceProps) => <SettingsScreen {...props} open={(params) => client.openScreen({ screenId: "tickets", params })} />;
   const Tickets = (props: PluginScreenProps) => <TicketsScreen {...props} openSettings={openSettings} />;
-  const fromSession = ({ agent, openScreen }: Pick<PluginAgentCommandContext, "agent" | "openScreen">) => openScreen({ screenId: "tickets", params: { draftFrom: agent.id } });
+  // The dialog opens above the session, by its pill.
+  const fromSession = ({ agent }: Pick<PluginAgentCommandContext, "agent">, given?: string) => share(makingKey(agent.id), given ? { given } : { agentId: agent.id });
+  const showTicket = ({ workspaceId, agentId }: PluginComposerPillItemProps) => void client.workspaceLayout(workspaceId).open({ panelId: "ticket", params: { agentId } }, { placement: { type: "explorer" } });
   const removers = [
-    client.addCommandCenterItem({ id: "from-session", title: messages.message("create.fromSession"), icon: "Ticket", keywords: ["ticket", "issue", "工单"], context: "agent", onSelect: fromSession }),
+    client.addCommandCenterItem({ id: "from-session", title: messages.message("create.fromSession"), icon: "Ticket", keywords: ["ticket", "issue", "工单"], context: "agent", onSelect: (context) => fromSession(context) }),
     client.addSlashCommand({
       name: "ticket",
       description: messages.message("create.command"),
       argumentHint: messages.message("create.commandHint"),
       context: "agent",
       // With a text it is the ticket, else the session writes one. Nothing is sent before the user has seen it.
-      onSubmit: ({ args, workspace, agent, openScreen }) =>
-        args.trim() ? openScreen({ screenId: "tickets", params: { create: give(args, workspace.projectRootPath ?? null) } }) : fromSession({ agent, openScreen }),
+      onSubmit: ({ args, workspace, agent }) => fromSession({ agent }, args.trim() ? give(args, workspace.projectRootPath ?? null) : undefined),
     }),
     client.addSlashCommand({
       name: "ticket-setup",
@@ -56,7 +46,9 @@ export default function contribute(client: PluginClientContext) {
     client.addCommandCenterItem({ id: "create", action: "create", keywords: ["ticket", "issue", "工单"] }),
     client.addScreen({ id: "tickets", title: messages.message("tickets"), Component: Tickets }),
     client.addSidebarHeaderItem({ id: "tickets", title: messages.message("tickets"), Component: TicketsSidebar }),
-    client.addComposerPillItem({ id: "ticket", title: messages.message("tickets"), Component: TicketPill }),
+    client.addComposerPillItem({ id: "ticket", title: messages.message("tickets"), Component: (props: PluginComposerPillItemProps) => <TicketPill {...props} showTicket={() => showTicket(props)} /> }),
+    client.addComposerPillItem({ id: "reply", title: messages.message("reply.pill"), Component: (props: PluginComposerPillItemProps) => <ReplyPill {...props} openSettings={openSettings} /> }),
+    client.addAgentPanel({ id: "ticket", title: messages.message("ticket"), icon: "Ticket", locations: ["explorer", "workspace"], minWidth: 420, Component: (props: PluginAgentPanelProps) => <TicketPanel {...props} openSettings={openSettings} /> }),
     client.addSettingsScreen({ id: "settings", title: messages.message("tickets"), icon: "Ticket", Component: Settings }),
   ];
   return () => removers.forEach((remove) => remove());

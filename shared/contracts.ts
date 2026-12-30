@@ -179,6 +179,10 @@ export const prepareHandover = defineRpc({
   }),
 });
 
+/** Has a session of the ticket write what to answer on it, and what it wrote. */
+export const writeReply = defineRpc({ name: "reply.write", input: which.extend({ agentId: z.string().nullable() }), output: z.object({}) });
+export const getReply = defineRpc({ name: "reply.get", input: which, output: z.object({ draft: draft.nullable() }) });
+
 export const writeHandover = defineRpc({ name: "handover.write", input: which, output: z.object({}) });
 
 export const assignTicket = defineRpc({
@@ -237,15 +241,18 @@ export const createTicket = defineRpc({
     title: z.string().min(1).max(255),
     content: z.string().min(1).max(50_000),
     confirmation: confirmed.nullable(),
+    /** What a session knows beyond the content, for whoever carries on: an internal comment, since the content is what a client may have agreed to. */
+    context: z.string().max(50_000),
     /** The session the text came from, whose draft is then done with. */
     agentId: z.string().nullable(),
   }),
-  output: z.object({ id: z.number() }),
+  /** Whether the context went along: without it the ticket is there all the same. */
+  output: z.object({ id: z.number(), contextAdded: z.boolean() }),
 });
 
 export const writeDraft = defineRpc({ name: "draft.write", input: z.object({ agentId: z.string(), /** Its name, for the agent. */ language: z.string().max(50) }), output: z.object({}) });
 
-const newTicketDraft = z.object({ state: draft.shape.state.nullable(), title: z.string(), content: z.string(), project: z.string().nullable() });
+const newTicketDraft = z.object({ state: draft.shape.state.nullable(), title: z.string(), content: z.string(), context: z.string(), type: z.enum(TYPES).nullable(), project: z.string().nullable() });
 export type NewTicketDraft = z.infer<typeof newTicketDraft>;
 export const getDraft = defineRpc({ name: "draft.get", input: z.object({ agentId: z.string() }), output: newTicketDraft });
 

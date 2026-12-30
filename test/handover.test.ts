@@ -3,7 +3,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { waitWith } from "../server/ask";
 import { askForNote, assign, prepare } from "../server/handover";
+import { askForReply, replyOf } from "../server/reply";
 import { remember } from "../server/owned";
 import type { Paseo } from "../server/sessions";
 import { TICKET_LABEL } from "../shared/contracts";
@@ -23,12 +25,14 @@ let work: string;
 const git = (at: string, ...args: string[]) =>
   execFileSync("git", ["-C", at, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=/dev/null", ...args], { stdio: "pipe" }).toString().trim();
 
+const send = vi.fn(async () => undefined);
+
 /** A daemon with one session on the ticket, which stands in `cwd`. */
 const daemon = (status = "idle", reply: () => Promise<object> = async () => ({ status: "idle", lastMessage: "Left: the styles." })) =>
   ({
     agents: {
       list: async () => ({ entries: [{ agent: { id: "a", title: "t", status, cwd, createdAt: "2026-12-29" } }] }),
-      ref: () => ({ run: reply }),
+      ref: () => ({ send, waitForFinish: reply }),
     },
   }) as unknown as Paseo;
 const nobody = { agents: { list: async () => ({ entries: [] }) } } as unknown as Paseo;
@@ -144,4 +148,20 @@ test("the session writes the note while the user waits", async () => {
   await expect(askForNote(nobody, connection, await another())).rejects.toThrow("no_session");
   await askForNote(daemon("idle", () => Promise.reject(new Error("gone"))), connection, await another());
   await vi.waitFor(async () => expect((await prepare(nobody, connection, id)).draft?.state).toBe("failed"));
+});
+
+test("a session answers on its ticket, and is waited for without the call that asked", async () => {
+  const id = await another();
+  // Paseo ends the client of a call with the call.
+  const asking = daemon("idle", () => Promise.reject(new Error("Daemon client closed")));
+  waitWith(daemon("idle", async () => ({ status: "idle", lastMessage: "Fixed and checked." })));
+  await askForReply(asking, connection, id, "a");
+  waitWith(undefined);
+  await vi.waitFor(() => expect(replyOf(connection, id)).toEqual({ state: "written", text: "Fixed and checked." }));
+  expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Write the answer"));
+  await expect(askForReply(daemon(), connection, id, "of another ticket")).rejects.toThrow("no_session");
+
+  send.mockRejectedValueOnce(new Error("no permission"));
+  await expect(askForReply(daemon(), connection, id, null)).rejects.toThrow("no permission");
+  expect(replyOf(connection, id)?.state).toBe("failed");
 });

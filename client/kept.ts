@@ -10,6 +10,12 @@ const redraws = new Set<() => void>();
 
 export const keep = (key: string, value: unknown): void => void kept.set(key, value);
 
+/** `keep` for what `useShared` shows. */
+export function share(key: string, value: unknown): void {
+  kept.set(key, value);
+  for (const redraw of redraws) redraw();
+}
+
 /** Forgets everything whose key starts with `prefix`. */
 export function forget(prefix: string): void {
   for (const key of [...kept.keys()]) if (key.startsWith(prefix)) kept.delete(key);

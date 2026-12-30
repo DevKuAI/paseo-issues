@@ -1,5 +1,6 @@
 {
   "tickets": "Tickets",
+  "ticket": "Ticket",
   "ticketNumber": "Ticket #{{id}}",
   "scope": {
     "label": "Show",
@@ -233,6 +234,12 @@
     "notTold": "The ticket was sent back, but its session could not be told: {{reason}}",
     "mergedOnly": "The work was merged, but the ticket was not changed: {{reason}}"
   },
+  "reply": {
+    "pill": "Answer on the ticket",
+    "write": "Have the session write it",
+    "writing": "The session is writing…",
+    "failed": "The session did not write it. Open the session to see why, or write it yourself."
+  },
   "create": {
     "project": "Project",
     "type": "Type",
@@ -243,6 +250,12 @@
     "failed": "The session did not write a ticket. Open it to see why, or fill in the fields yourself.",
     "again": "Let the session write it again",
     "check": "Check the text before you create the ticket: everyone in the project can read it.",
+    "pill": "Make a ticket",
+    "noTicket": "This session has no ticket yet.",
+    "context": "Context of the conversation",
+    "withContext": "Send the context of the conversation along",
+    "contextHint": "What the session looked at and decided, in short, for the colleague and the agent who carry on. The team can read it, the reporter cannot.",
+    "contextLost": "#{{id}} was created, but without the context of the conversation. Copy it from the session and add it as a comment.",
     "fromSession": "Turn this conversation into a ticket",
     "language": "English",
     "submit": "Create",
@@ -284,13 +297,13 @@
     "work": "Have an agent work on it",
     "workHint": "The play button in the list, or in a ticket. Choose an agent profile or a model. Starting takes the ticket.",
     "review": "Review",
-    "reviewHint": "A ticket shows the commits and files of its branch. Accept and merge it, or send it back with a reason that goes to the session. \"Talk here\" shows the session without leaving the ticket.",
+    "reviewHint": "A ticket shows the commits and files of its branch. Accept and merge it, or send it back with a reason that goes to the session. In a session that works on a ticket, \"Ticket #N\" above the message box opens all of it beside the session, and \"Answer on the ticket\" has the session write the result for you to check and send.",
     "live": "Go live",
     "liveHint": "After a merge, push the default branch and archive the worktree from the ticket. The plugin does not release anything: once you have, choose \"Mark as live\". When there is nothing to release, choose \"Done, nothing to release\" in the review.",
     "handover": "Hand over",
     "handoverHint": "\"Assign\" in the list or in a ticket. The session can write the note, and the branch is pushed if you allow it.",
     "command": "In a session",
-    "commandHint": "/ticket turns the conversation into a ticket; /ticket and a text starts one with that text. You check it before it is sent.",
+    "commandHint": "\"Make a ticket\" above the message box, or /ticket: the session puts the conversation into a ticket, with title, type, project and context, and you check it before it is sent. /ticket and a text starts one with that text.",
     "setup": "Set up with an agent",
     "setupHint": "Open it under \"Projects\" on this page, or type /ticket-setup in a session. The agent lists the changes to projects, and nothing changes before an admin applies them. It can also fetch projects that are not on this computer.",
     "news": "Notifications",
