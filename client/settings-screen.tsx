@@ -10,7 +10,7 @@ import { useWords } from "./messages";
 
 const QUERY_KEY = ["paseo-issues"];
 /** Where each feature is, so that the settings are a map of the plugin too. */
-const GUIDE = ["list", "work", "review", "handover", "command", "keys", "data"] as const;
+const GUIDE = ["flow", "list", "confirm", "work", "review", "live", "handover", "command", "setup", "news", "keys", "data"] as const;
 
 export function SettingsScreen({ theme, layout, open }: PluginSurfaceProps & { open(params: Record<string, string>): void }) {
   const styles = useStyles(theme, layout.compact);

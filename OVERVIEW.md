@@ -6,6 +6,29 @@ You need a ticket server that offers the API described in this plugin's README, 
 
 Ticket projects are matched to the projects on your host by their Git address, whichever host they are on and whether you cloned over HTTPS or SSH. For a project that is not found, choose the folder in the settings.
 
+## Workflow
+
+1. **Report.** A ticket that a member creates is "Ready" at once. One that another system sends in starts in "To triage": a person reads it, then marks it ready, asks for information or rejects it.
+2. **Client confirmation.** Only for a new feature in a project that asks for it: it is created with who agreed, when, and where that can be checked. For a ticket that became a new feature later, choose "Record the client's agreement"; work cannot start before that.
+3. **Start.** Choose "Start with an agent". A ticket that nobody has taken goes to whoever starts first; one that a colleague has must be assigned to you first.
+4. **Work.** The agent works in the ticket's session, checks the result and submits it for review. When something only the reporter knows is missing, the agent says so in the session, and you ask for the information.
+5. **Review.** Read what the agent wrote, its commits and the changed files. Choose "Accept", and merge the work into your local default branch along with that if you like. Or choose "Send back" with a reason: the session makes the changes and submits again.
+6. **Go live.** An accepted ticket is not live yet. Push the default branch, release it the way your project does, then choose "Mark as live". The plugin does not release anything. When there is nothing to release, choose "Done, nothing to release" in the review instead.
+
+| Status | Meaning | What comes next |
+| --- | --- | --- |
+| To triage | Sent in by another system, read by nobody yet | Mark ready, Ask for info, Reject |
+| Ready | Can be started | Start with an agent, Ask for info, Reject |
+| Working | Its assignee and an agent are on it | Submit for review, Put back, Ask for info |
+| Needs info | Waits for the reporter | "To triage" by itself once the other system has added something; Mark ready, Reject |
+| To review | Finished, waits for a person to check | Accept, Send back, Done, nothing to release |
+| To release | Accepted, not live yet | Mark as live, Send back |
+| Done, Rejected | Ended | Reopen |
+
+A ticket that is assigned to a colleague during work waits until they start it. When the client agrees to something else, work stops as well: the ticket waits to be started again, or for triage if another system sent it in.
+
+The reporter reads the reasons for asking and for rejecting, and what you mark as visible to them. Other notes stay within the team.
+
 ## What you can do
 
 - See your tickets, those that nobody has taken, or all that you may see, ended ones too. Search them, filter by status and project, and assign from the list. Whatever you may see you may also move and assign, whoever has it; to start work on a colleague's ticket, assign it to yourself first. A card in the sidebar counts the unclaimed ones and yours by status; it can be turned off.

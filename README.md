@@ -2,18 +2,28 @@
 
 A [Paseo](https://paseo.sh) plugin for a team's ticket server. See your tickets in Paseo, start an agent on one, and get the result back for review.
 
-中文说明见 [OVERVIEW.zh-CN.md](OVERVIEW.zh-CN.md)。
+## 中文快速上手
+
+1. **准备**：Paseo 0.22.4 或更高，daemon 所在电脑装有 Git 2.38 或更高。请管理员在工单系统里建好你的账号、把你加进项目，并告诉你服务地址。
+2. **安装**：先在 Paseo 的「设置 → 插件」里启用插件，再执行 `paseo plugin install github:DevKuAI/paseo-issues`。插件能读写这台电脑上的文件，请先确认你信任它。
+3. **登录**：打开侧边栏的「工单」，填写服务地址，点「登录授权」，把显示的代码填到打开的授权页。
+4. **匹配项目**：插件按 Git 地址自动找到 Paseo 里的项目。没找到的，在插件设置的「项目」里选目录，或让 AI 下载。
+5. **处理工单**：领取「待处理」的工单，点「交给 AI 处理」；AI 提交后由你验收、合并、上线。
+
+完整的工作流、各状态的含义，以及 AI 能做和不能做的事，见 [中文说明](OVERVIEW.zh-CN.md)。插件设置里的「功能与入口」也有简要说明。
 
 ## What it needs
 
 - Paseo 0.22.4 or later, and Git 2.38 or later on the daemon's machine.
-- A ticket server with the API below, and a personal token for it.
+- A ticket server with the API below, and an account on it.
 
 ## Install
 
 ```sh
 paseo plugin install github:DevKuAI/paseo-issues
 ```
+
+Then open Tickets in the sidebar, enter the address of your ticket server, choose Sign in, and type the code you see into the page that opens. [OVERVIEW.md](OVERVIEW.md) describes the workflow from report to release, and what agents can and cannot do.
 
 ## Develop
 
