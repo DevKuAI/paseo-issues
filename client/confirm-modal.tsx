@@ -78,7 +78,7 @@ export function ConfirmModal(props: { styles: Styles; server: string; ticket: Ti
         )}
         {confirmation.fields}
         <Field styles={styles} single inputRef={titleRef} label={t("create.name")} value={title} onChange={write(setTitle)} maxLength={255} error={checked && !title.trim() ? t("create.needName") : null} />
-        <Field styles={styles} inputRef={contentRef} label={t("create.content")} value={content} onChange={write(setContent)} hint={t("confirm.contentHint")} error={checked && !content.trim() ? t("create.needContent") : null} />
+        <Field markdown styles={styles} inputRef={contentRef} label={t("create.content")} value={content} onChange={write(setContent)} hint={t("confirm.contentHint")} error={checked && !content.trim() ? t("create.needContent") : null} />
         {begun ? <Text style={styles.warning}>{t("confirm.stops")}</Text> : null}
         <Problem styles={styles} text={send.error ? problem(send.error) : null} />
         <View style={styles.row}>

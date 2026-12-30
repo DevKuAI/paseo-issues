@@ -93,7 +93,7 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
             setMissing(false);
           }}
         />
-        <Field styles={styles} label={t("assign.note")} value={note} onChange={setNote} hint={t("assign.noteHint")} />
+        <Field markdown styles={styles} label={t("assign.note")} value={note} onChange={setNote} hint={t("assign.noteHint")} />
         {canWrite ? (
           <View style={styles.row}>
             <Button styles={styles} label={writing || write.isPending ? t("assign.writing") : t("assign.write")} disabled={writing || write.isPending} onPress={() => write.mutate()} />

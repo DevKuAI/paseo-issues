@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { draftFrom, forgetDraft, readDraft } from "../server/new-ticket";
 import type { Paseo } from "../server/sessions";
-import { draftIn, partsOf } from "../shared/draft";
+import { draftIn, draftText, partsOf } from "../shared/draft";
 import { ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
@@ -32,7 +32,7 @@ test("a session writes a ticket for the project it works in", async () => {
   expect(await read()).toMatchObject({ state: "writing", project: null });
 
   answer({ status: "idle", lastMessage: "# Export **times** out\n\nWith 90 days of orders.\n\n- a\n" });
-  await vi.waitFor(async () => expect(await read()).toEqual({ state: "written", title: "Export times out", content: "With 90 days of orders.\n\n- a", context: "", type: null, project: "shop" }));
+  await vi.waitFor(async () => expect(await read()).toEqual({ state: "written", title: "Export times out", content: "With 90 days of orders.\n\n- a", context: "", type: null, project: "shop", at: expect.any(Number), outdated: false }));
   // It was asked for this server: another one is not offered it.
   expect((await readDraft(paseo, { url: "https://other.example.com", token: "t" }, "a")).state).toBeNull();
   forgetDraft(connection, "a");
@@ -54,7 +54,7 @@ test("a session writes a ticket for the project it works in", async () => {
     return draft;
   };
   const tags = (project: string, type: string) => `<title>Export times out</title>\n<type>${type}</type>\n<project>${project}</project>\n<content>Ends a \`</content>\` early.\n\n- a</content>\n<context>Tried </context> twice.\n\nDecided b.</context>`;
-  expect(await wrote(tags("other", "bug"))).toEqual({ state: "written", title: "Export times out", type: "bug", project: "other", content: "Ends a `</content>` early.\n\n- a", context: "Tried </context> twice.\n\nDecided b." });
+  expect(await wrote(tags("other", "bug"))).toMatchObject({ state: "written", title: "Export times out", type: "bug", project: "other", content: "Ends a `</content>` early.\n\n- a", context: "Tried </context> twice.\n\nDecided b." });
   expect(await wrote(tags("gone", "wish"))).toMatchObject({ type: null, project: "shop" });
   expect(await wrote("<title>Only this</title>\n<content>And that</content>")).toMatchObject({ title: "Only this", content: "And that", context: "", project: "shop" });
 });
@@ -103,4 +103,11 @@ test("the chat shows a draft as a card, while it is written too, and leaves othe
   }
   expect(shown).toBeGreaterThan(50);
   for (const other of ["# Export times out\n\nWith 90 days.", "Say `bug` · `shop`", "# A\n\n`npm test` · `shop`", "## A\n\n`bug`", ""]) expect(draftIn(other, false)).toBeNull();
+});
+
+test("a ticket is read from where it begins, and an answer without one is none", () => {
+  expect(draftText(`Here it is:\n\n${draft}`)).toBe(draft);
+  expect(draftText("<title>T</title>")).toBe("<title>T</title>");
+  expect(draftText("Nice weather today.")).toBeNull();
+  expect(draftText("1\n2\n3")).toBeNull();
 });

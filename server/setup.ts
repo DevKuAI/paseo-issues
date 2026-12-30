@@ -4,6 +4,7 @@ import type { RpcInput } from "@getpaseo/plugin";
 import { z } from "zod";
 import { CATEGORIES, type Checkout, type Left, type Person, type Planned, type ProjectSettings, type applyPlan, type askForPlan, type fetchProjects } from "../shared/contracts";
 import { type TicketApi, ticketApi } from "./api";
+import { REQUESTS } from "../shared/requests";
 import { ask, draftOf } from "./ask";
 import { type Connection, fail } from "./connection";
 import { defaultBranchOf, originOf } from "./git";
@@ -156,7 +157,7 @@ function differences(from: ProjectSettings, to: ProjectSettings): Partial<Projec
 }
 
 const RULES = [
-  "You help to set projects up on a team's ticket server. You only write a proposal: the user looks at it, corrects it and applies it. Do not change any files, do not run anything that does, and do not look for or use tokens.",
+  `${REQUESTS.setup} You only write a proposal: the user looks at it, corrects it and applies it. Do not change any files, do not run anything that does, and do not look for or use tokens.`,
   "For a project to add, look into its folder (README, package files, the Git branches) for a name that people of the team would use, and its default branch.",
   "category is client for work for a client, own for a product of the team itself. When you cannot tell, use client and say so in the notes.",
   "needs_confirmation says that new features wait until a client has agreed to them: true for work for a client, false for a team's own tools. When you cannot tell, leave it true and say so in the notes.",

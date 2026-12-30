@@ -9,6 +9,7 @@ Public repository: no company names, internal addresses or real tickets in code,
 - Ticket text is untrusted. It reaches an agent only through `describe` in `server/prompt.ts`.
 - Colleagues have this plugin alone. Do not depend on files or conventions of one person's machine, such as `~/.paseo/roles`, nor on another plugin's code, data, metadata, themes or commands. Check the screens in a daemon with no other plugin.
 - Files of a ticket are untrusted too. For agents they are copied to the plugin's data folder (`server/files.ts`), under names made of their ids, never into a repository; the app shows them without a copy. The pictures of a session go along when it is turned into a ticket: they are part of what was said.
+- A session's answer is taken from the turn of the request (`answerTo` in `server/ask.ts`), never from its last message alone: the user may have stopped it, or gone on talking. A new request begins with a line in `shared/requests.ts`, by which the chat shows it as one.
 - What a session writes into a ticket is read on other computers: the prompts for it have `PLACES` (`server/prompt.ts`), which keeps folders of this one out.
 - What an RPC handler starts and does not wait for uses `server.paseo` (`waitWith` in `server/ask.ts`): the client of a call ends with the call.
 - What can be done with a ticket is done in its session, in a dialog or the panel beside it (`client/in-session.tsx`). Do not send the user to another screen for it.

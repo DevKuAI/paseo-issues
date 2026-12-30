@@ -12,6 +12,7 @@ import { Files, useFiles } from "./files";
 import { forget, useKept } from "./kept";
 import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble, Waiting } from "./kit";
 import { answer, useWords } from "./messages";
+import { useSession } from "./session";
 import { StartModal } from "./start-modal";
 import { demote } from "./text";
 import { WorkSection } from "./work-section";
@@ -292,7 +293,9 @@ function useWriter(target: { server: string; id: number; agentId: string }, auto
   });
   const { mutate, isPending, isIdle, error } = useMutation({ mutationFn: () => ask(target), onSuccess: () => reply.refetch() });
   const draft = reply.data?.draft;
-  const wanted = auto && enabled && draft === null && isIdle && !note.trim();
+  const session = useSession(target.agentId);
+  const coming = auto && enabled && draft === null && isIdle && !note.trim();
+  const wanted = coming && session === "free";
   useEffect(() => {
     if (wanted) mutate();
   }, [wanted, mutate]);
@@ -306,7 +309,10 @@ function useWriter(target: { server: string; id: number; agentId: string }, auto
   // After a restart of the daemon nothing is being written any more.
   const lost = !isIdle && !isPending && !error && draft === null;
   return {
-    writing: enabled && !reply.isError && (isPending || wanted || draft?.state === "writing" || (auto && reply.isPending)),
+    /** It writes once the session is done with what it is at, unless the user does before. */
+    held: coming && !wanted,
+    stopped: session === "permission",
+    writing: enabled && !(reply.isError && !reply.data) && (isPending || wanted || draft?.state === "writing" || (auto && reply.isPending)),
     write: () => mutate(),
     done: () => void (enabled && drop(target).catch(() => undefined)),
     error: reply.error ? problem(reply.error) : error ? problem(error) : lost || draft?.state === "failed" ? t("reply.failed") : null,
@@ -380,11 +386,13 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
   return (
     <Modal title={`${t(`action.${action.name}`)} · #${props.ticket.id}`} open onOpenChange={(open) => !open && props.onClose()}>
       <Modal.Content>
-        {writer.writing ? <Waiting styles={styles} text={t("reply.writing")} hint={t("reply.writingHint")} /> : null}
+        {writer.writing ? <Waiting styles={styles} text={t("reply.writing")} hint={t(writer.stopped ? "create.permission" : "reply.writingHint")} /> : null}
+        {writer.held ? <Waiting styles={styles} text={t("create.held")} hint={t(writer.stopped ? "create.permission" : "reply.heldHint")} /> : null}
         {waiting ? null : (
           <Field
             styles={styles}
             inputRef={input}
+            markdown
             error={missing ? t("note.required") : null}
             label={t(action.name === "comment" ? "note.comment" : action.note === "optional" ? "note.optional" : "note.label")}
             value={note}
@@ -399,7 +407,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
         )}
         {writes && !writer.writing ? (
           <View style={styles.row}>
-            <Button styles={styles} label={t("reply.write")} onPress={() => writer.write()} />
+            <Button styles={styles} label={t("reply.write")} disabled={writer.held} onPress={() => writer.write()} />
           </View>
         ) : null}
         <Problem styles={styles} text={writer.error} />

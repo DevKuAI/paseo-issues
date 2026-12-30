@@ -1,12 +1,13 @@
 import type { Draft } from "../shared/contracts";
 import { ticketApi } from "./api";
+import { REQUESTS } from "../shared/requests";
 import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
 import { PLACES, describe } from "./prompt";
 import { type Paseo, labelOf, sessionsOf } from "./sessions";
 
 const ASK = [
-  "The user wants to answer on the ticket of this session. Write the answer for the team, who have not seen the session.",
+  `${REQUESTS.reply} Write the answer for the team, who have not seen the session.`,
   "Say what was done and why, how it was checked and with what result, what was not checked, and what is left or needs a decision. When the ticket asks a question, answer it first.",
   "Be brief: a reader should take it in within a minute. Say only what this session shows, and leave out passwords, tokens and personal data.",
   PLACES,

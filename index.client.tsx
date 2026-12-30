@@ -5,11 +5,13 @@ import { give } from "./client/drafts";
 import { ReplyPill, TicketPanel, TicketPill, makingKey } from "./client/in-session";
 import { MARK } from "./client/icon";
 import { keep, share } from "./client/kept";
+import { RequestLine, requestData } from "./client/request-line";
 import { SettingsScreen } from "./client/settings-screen";
 import type { GivenSetup } from "./client/setup-screen";
 import { TicketsSidebar } from "./client/sidebar";
 import { TicketsScreen } from "./client/tickets-screen";
 import { draftIn } from "./shared/draft";
+import { requestIn } from "./shared/requests";
 
 export default function contribute(client: PluginClientContext) {
   const openSettings = () => client.openSettings("settings");
@@ -61,6 +63,15 @@ export default function contribute(client: PluginClientContext) {
       },
     }),
     client.addTimelineRenderer({ kind: "ticket-draft", version: 1, schema: draftData, Component: DraftCard }),
+    client.addTimelineTransformer({
+      id: "ticket-request",
+      query: { itemType: "user_message" },
+      transform: ({ item }) => {
+        const kind = requestIn(item.text);
+        return kind ? { items: [{ type: "plugin", kind: "ticket-request", version: 1, data: { kind, text: item.text } }] } : undefined;
+      },
+    }),
+    client.addTimelineRenderer({ kind: "ticket-request", version: 1, schema: requestData, Component: RequestLine }),
     client.addSettingsScreen({ id: "settings", title: messages.message("tickets"), icon: MARK, Component: Settings }),
   ];
   return () => removers.forEach((remove) => remove());

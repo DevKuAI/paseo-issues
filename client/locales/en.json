@@ -252,7 +252,8 @@
     "write": "Have the session write it",
     "writing": "The session is writing…",
     "writingHint": "Its text will appear here for you to check and send. You can close this window and open it again later.",
-    "failed": "The session did not write it. Open the session to see why, or write it yourself."
+    "failed": "The session did not write it; it may have been interrupted. Ask it again, or write it yourself.",
+    "heldHint": "It writes the answer once it is done. You can also write it yourself now."
   },
   "create": {
     "draft": "Ticket draft",
@@ -266,7 +267,7 @@
     "writing": "The session is writing the ticket…",
     "writingHint": "The title, the content and the rest will appear here for you to check. You can close this window and press \"Make a ticket\" again later.",
     "rewritingHint": "It will replace the title, the content and the context above.",
-    "failed": "The session did not write a ticket. Open it to see why, or fill in the fields yourself.",
+    "failed": "The session did not write a ticket; it may have been interrupted. Let it write again, or fill in the fields yourself.",
     "again": "Let the session write it again",
     "check": "Check the text before you create the ticket: everyone in the project can read it.",
     "pill": "Make a ticket",
@@ -284,7 +285,20 @@
     "nameHint": "What it is about, in one line",
     "contentHint": "What is wrong or wanted, what is known, and how to tell that it is done",
     "command": "Write a ticket, or have this conversation turned into one",
-    "commandHint": "[text]"
+    "commandHint": "[text]",
+    "held": "The session is still at work",
+    "heldHint": "It writes the ticket once it is done. You can close this window and press \"Make a ticket\" when it is.",
+    "byHand": "Write it myself",
+    "permission": "The session waits for you to allow what it wants to do. Close this window and answer it, for it to go on.",
+    "write": "Let the session write it",
+    "previous": "Back to the text before",
+    "outdated": "The conversation went on after this was written. Let the session write it again if that matters.",
+    "before": "This session was made into #{{id}} already",
+    "open": "Open the ticket",
+    "another": "Make another",
+    "pillWriting": "Writing the ticket…",
+    "pillWritten": "Look at the ticket draft",
+    "pillMade": "Made #{{id}}"
   },
   "waiting_one": "Tickets, {{count}} waiting for you",
   "waiting_other": "Tickets, {{count}} waiting for you",
@@ -448,5 +462,18 @@
     "tooMany": "At most {{max}} files at a time: the rest were not added.",
     "tooBig": "\"{{name}}\" is larger than {{max}} MB.",
     "onComputer": "Files other than pictures can be downloaded on a computer."
-  }
+  },
+  "field": {
+    "preview": "Preview",
+    "edit": "Edit"
+  },
+  "request": {
+    "ticket": "Asked the session to write a ticket",
+    "reply": "Asked the session for an answer on the ticket",
+    "handover": "Asked the session for a handover note",
+    "setup": "Asked the session how to set projects up",
+    "show": "Show all that was asked",
+    "hide": "Hide"
+  },
+  "close": "Close"
 }

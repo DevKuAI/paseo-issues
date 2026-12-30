@@ -9,7 +9,7 @@ import { MARK } from "./icon";
 import { useShared } from "./kept";
 import { Button, Problem, type Styles, Trouble, useStacked, useStyles } from "./kit";
 import { answer, useWords } from "./messages";
-import { NewTicketModal, type Origin } from "./new-ticket";
+import { NewTicketModal, type Origin, draftingKey, useDraft, useMade } from "./new-ticket";
 import { ActionModal, TicketDetail } from "./ticket-detail";
 
 /** The ticket that a session was started for, by the label the plugin gave it. */
@@ -24,15 +24,19 @@ function useTicketOf(agentId: string): { server: string; id: number } | null {
 export const makingKey = (agentId: string): string => `making:${agentId}`;
 
 /** Shows the ticket beside its session, where all that can be done with it is at hand, or makes one of a session without. */
-export function TicketPill({ agentId, theme, layout, showTicket }: PluginComposerPillItemProps & { showTicket(): void }) {
+export function TicketPill({ agentId, theme, layout, showTicket, openScreen }: PluginComposerPillItemProps & { showTicket(): void }) {
   const { t } = useWords();
   const ticket = useTicketOf(agentId);
   const styles = useStyles(theme, layout.compact);
   const [origin, setOrigin] = useShared<Origin | null>(makingKey(agentId), null);
+  const [drafting] = useShared<string | null>(draftingKey(agentId), null);
+  const state = useDraft(drafting, ticket ? null : agentId).data?.state;
+  const made = useMade(agentId);
+  const label = state === "writing" ? t("create.pillWriting") : state === "written" ? t("create.pillWritten") : made ? t("create.pillMade", { id: made.id }) : t("create.pill");
   return (
     <>
-      {ticket ? <ComposerPill icon={MARK} label={t("ticketNumber", { id: ticket.id })} onPress={showTicket} /> : <ComposerPill icon="TicketPlus" label={t("create.pill")} onPress={() => setOrigin({ agentId })} />}
-      {origin ? <NewTicketModal styles={styles} origin={origin} onClose={() => setOrigin(null)} onCreated={() => setOrigin(null)} /> : null}
+      {ticket ? <ComposerPill icon={MARK} label={t("ticketNumber", { id: ticket.id })} onPress={showTicket} /> : <ComposerPill icon="TicketPlus" label={label} onPress={() => setOrigin({ agentId })} />}
+      {origin ? <NewTicketModal styles={styles} origin={origin} onClose={() => setOrigin(null)} onCreated={() => setOrigin(null)} openTicket={({ server, id }) => openScreen({ screenId: "tickets", params: { server, id: String(id) } })} /> : null}
     </>
   );
 }

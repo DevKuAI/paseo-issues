@@ -1,7 +1,8 @@
-import { type NewTicketDraft, type Project, TYPES } from "../shared/contracts";
-import { contextHeading, partsOf } from "../shared/draft";
+import { MADE, type Made, type NewTicketDraft, type Project, TYPES } from "../shared/contracts";
+import { contextHeading, draftText, partsOf } from "../shared/draft";
+import { REQUESTS } from "../shared/requests";
 import { ticketApi } from "./api";
-import { ask, draftOf, forget } from "./ask";
+import { ask, draftOf, forget, writtenAt } from "./ask";
 import { type Connection, fail } from "./connection";
 import { originOf } from "./git";
 import { remoteKey } from "./projects";
@@ -9,7 +10,7 @@ import { PLACES } from "./prompt";
 import type { Paseo } from "./sessions";
 
 const request = (language: string, projects: readonly Project[], here: string | null) => [
-  "Turn what this conversation found into a ticket for the team, whose reader has not seen the conversation. Answer in Markdown, in this form, with nothing before or after it:",
+  `${REQUESTS.ticket} Answer in Markdown, in this form, with nothing before or after it:`,
   "",
   "# What is wrong or wanted, in one line of at most 100 characters",
   "",
@@ -35,7 +36,7 @@ const keyOf = ({ url }: Connection, agentId: string) => `new ticket for ${url} f
 async function sessionOf(paseo: Paseo, agentId: string) {
   const agent = paseo.agents.ref(agentId);
   if (!(await agent.refresh().catch(() => null))) return fail("no_session");
-  return { agentId, status: agent.status, cwd: agent.cwd };
+  return { agentId, status: agent.status, cwd: agent.cwd, heardAt: Date.parse(agent.lastUserMessageAt ?? "") || 0 };
 }
 
 export async function draftFrom(paseo: Paseo, connection: Connection, agentId: string, language: string): Promise<void> {
@@ -45,16 +46,22 @@ export async function draftFrom(paseo: Paseo, connection: Connection, agentId: s
 
 /** What the session wrote so far. The project is the one it names, else that of its folder. */
 export async function readDraft(paseo: Paseo, connection: Connection, agentId: string): Promise<NewTicketDraft> {
-  const nothing = { title: "", content: "", context: "", type: null, project: null };
-  const draft = draftOf(keyOf(connection, agentId));
+  const nothing = { title: "", content: "", context: "", type: null, project: null, at: 0, outdated: false };
+  const key = keyOf(connection, agentId);
+  const [draft, at] = [draftOf(key), writtenAt(key)];
   if (draft?.state !== "written") return { ...nothing, state: draft?.state ?? null };
-  const { type, project, ...texts } = partsOf(draft.text);
-  const [{ cwd }, projects] = await Promise.all([sessionOf(paseo, agentId), ticketApi(connection).projects()]);
+  const text = draftText(draft.text);
+  // A question back, or a refusal, is no ticket.
+  if (!text) return { ...nothing, state: "failed" };
+  const { type, project, ...texts } = partsOf(text);
+  const [{ cwd, heardAt }, projects] = await Promise.all([sessionOf(paseo, agentId), ticketApi(connection).projects()]);
   return {
     state: "written",
     ...texts,
     type: TYPES.find((one) => one === type) ?? null,
     project: projects.find(({ key }) => key === project)?.key ?? (await projectOf(cwd, projects)),
+    at,
+    outdated: heardAt > at,
   };
 }
 
@@ -64,5 +71,8 @@ async function projectOf(cwd: string | null | undefined, projects: readonly Proj
   const key = origin && remoteKey(origin);
   return (key && projects.find(({ repo_url }) => repo_url && remoteKey(repo_url) === key)?.key) || null;
 }
+
+/** Notes on the session which ticket was made of it last, for the app to say so before another one is. */
+export const madeFrom = (paseo: Paseo, agentId: string, made: Made): Promise<void> => paseo.agents.ref(agentId).setMetadata({ [MADE]: made }).catch(() => undefined);
 
 export const forgetDraft = (connection: Connection, agentId: string): void => forget(keyOf(connection, agentId));

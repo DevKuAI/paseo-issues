@@ -61,6 +61,12 @@ function tagsOf(text: string): DraftParts {
   };
 }
 
+/** An answer from where the ticket begins, whatever the agent said first; null when there is none in it. */
+export function draftText(answer: string): string | null {
+  const at = answer.search(/^\s*(?:#\s+\S|<title>)/mu);
+  return at < 0 ? null : answer.slice(at).trim();
+}
+
 /**
  * The parts of a message for the chat to show as a card; null for any other message. It has to begin as
  * asked: one that only speaks of a draft stays as it is.

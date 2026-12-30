@@ -276,9 +276,16 @@ export const createTicket = defineRpc({
 
 export const writeDraft = defineRpc({ name: "draft.write", input: z.object({ server: z.string(), agentId: z.string(), /** Its name, for the agent. */ language: z.string().max(50) }), output: z.object({}) });
 
-const newTicketDraft = z.object({ state: draft.shape.state.nullable(), title: z.string(), content: z.string(), context: z.string(), type: z.enum(TYPES).nullable(), project: z.string().nullable() });
+const newTicketDraft = z.object({ state: draft.shape.state.nullable(), title: z.string(), content: z.string(), context: z.string(), type: z.enum(TYPES).nullable(), project: z.string().nullable(), /** When it was written: another time is another text. */ at: z.number(), /** Whether the user has said more to the session since. */ outdated: z.boolean() });
 export type NewTicketDraft = z.infer<typeof newTicketDraft>;
 export const getDraft = defineRpc({ name: "draft.get", input: z.object({ server: z.string(), agentId: z.string() }), output: newTicketDraft });
+/** The user does not want what the session wrote, or still writes. */
+export const dropDraft = defineRpc({ name: "draft.drop", input: z.object({ server: z.string(), agentId: z.string() }), output: z.object({}) });
+
+/** The ticket that was made of a session last, in its metadata. Agents can write there: it only tells the user of it. */
+export const MADE = "paseo-issues.made";
+export const made = z.object({ server: z.string(), id: z.number(), title: z.string() });
+export type Made = z.infer<typeof made>;
 
 const session = z.object({ agentId: z.string(), title: z.string().nullable(), status: z.string() });
 export type Session = z.infer<typeof session>;

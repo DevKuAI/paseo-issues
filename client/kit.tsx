@@ -1,9 +1,10 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
-import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown, TextInput } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, type LayoutChangeEvent, Pressable, Text, type TextInput as NativeTextInput, View } from "react-native";
 
 import { useWords } from "./messages";
+import { demote } from "./text";
 
 type Theme = PluginScreenProps["theme"];
 
@@ -116,7 +117,10 @@ export function useStyles(theme: Theme, compact: boolean) {
       pressed: { transform: [{ scale: 0.96 }] },
       disabled: { opacity: 0.5 },
       line: field,
-      input: { ...field, minHeight: 120, textAlignVertical: "top" },
+      // As high as its text, within limits: native does so by itself, a browser with fieldSizing.
+      input: { ...field, ...({ fieldSizing: "content" } as object), minHeight: 120, maxHeight: 420, textAlignVertical: "top" },
+      seen: { minHeight: 120, borderWidth: 1, borderColor: c.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+      labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
       invalid: { borderColor: c.statusDanger, outlineColor: c.statusDanger },
       colors: { muted: c.foregroundMuted, foreground: c.foreground },
     } as const;
@@ -331,12 +335,38 @@ export function Options<Value extends string>(props: { styles: Styles; label: st
   );
 }
 
-export function Field(props: { styles: Styles; label: string; value: string; onChange(value: string): void; placeholder?: string; hint?: ReactNode; error?: string | null; autoFocus?: boolean; disabled?: boolean; single?: boolean; maxLength?: number; inputRef?: Ref<NativeTextInput> }) {
+/** With `markdown` the user can look at the text as others will see it. */
+export function Field(props: { markdown?: boolean; styles: Styles; label: string; value: string; onChange(value: string): void; placeholder?: string; hint?: ReactNode; error?: string | null; autoFocus?: boolean; disabled?: boolean; single?: boolean; maxLength?: number; inputRef?: Ref<NativeTextInput> }) {
   const { styles, error } = props;
+  const { t } = useWords();
   const errorId = useId();
+  const [looking, setLooking] = useState(false);
+  const written = props.markdown === true && Boolean(props.value.trim());
+  const label = <Text style={styles.muted}>{props.label}</Text>;
+  if (written && looking) {
+    return (
+      <View style={{ gap: 4 }}>
+        <View style={styles.labelRow}>
+          {label}
+          <IconButton styles={styles} showLabel icon="Pencil" label={t("field.edit")} about={props.label} onPress={() => setLooking(false)} />
+        </View>
+        <View style={styles.seen}>
+          <Markdown>{demote(props.value)}</Markdown>
+        </View>
+        {props.hint ? <Text style={styles.muted}>{props.hint}</Text> : null}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 4 }}>
-      <Text style={styles.muted}>{props.label}</Text>
+      {written ? (
+        <View style={styles.labelRow}>
+          {label}
+          <IconButton styles={styles} showLabel icon="Eye" label={t("field.preview")} about={props.label} onPress={() => setLooking(true)} />
+        </View>
+      ) : (
+        label
+      )}
       <TextInput
         ref={props.inputRef}
         accessibilityLabel={props.label}

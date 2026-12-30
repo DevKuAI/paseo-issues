@@ -1,6 +1,7 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import { type Ticket, type Work, type assignTicket, isWorkOf } from "../shared/contracts";
 import { ticketApi } from "./api";
+import { REQUESTS } from "../shared/requests";
 import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
 import { isTicketBranch, pushBranch, stateOf } from "./git";
@@ -8,7 +9,7 @@ import { PLACES } from "./prompt";
 import { type Paseo, isStarted, labelOf, sessionsOf } from "./sessions";
 
 const ASK = [
-  "This ticket goes to a colleague, who will carry on without having seen this session. Write the handover note.",
+  `${REQUESTS.handover} Write the handover note.`,
   "Cover what is done, what is left, decisions and their reasons, and what was checked with which result. Be brief and exact, and say what you are not sure of.",
   PLACES,
   "Do not change any files and do not use the ticket_ tools. Answer with the note alone, in the language of the ticket.",

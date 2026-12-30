@@ -169,7 +169,7 @@ test("a session answers on its ticket, and is waited for without the call that a
   await askForReply(asking, connection, id, "a");
   waitWith(undefined);
   await vi.waitFor(() => expect(replyOf(connection, id, "a")).toEqual({ state: "written", text: "Fixed and checked." }));
-  expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Write the answer"));
+  expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Write the answer"), { messageId: expect.any(String) });
   await expect(askForReply(daemon(), connection, id, "of another ticket")).rejects.toThrow("no_session");
 
   // Dropped while it is written, it does not come back.
