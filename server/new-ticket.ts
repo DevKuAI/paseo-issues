@@ -1,5 +1,5 @@
 import { type NewTicketDraft, type Project, TYPES } from "../shared/contracts";
-import { partsOf } from "../shared/draft";
+import { contextHeading, partsOf } from "../shared/draft";
 import { ticketApi } from "./api";
 import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
@@ -9,14 +9,21 @@ import { PLACES } from "./prompt";
 import type { Paseo } from "./sessions";
 
 const request = (language: string, projects: readonly Project[], here: string | null) => [
-  "Turn what this conversation found into a ticket for the team, whose reader has not seen the conversation. Answer with these tags alone:",
-  "<title>What is wrong or wanted, in one line of at most 100 characters, without markup</title>",
-  `<type>${TYPES.join(", ")}: the one that fits, where data is wrong data, feature is something new and question needs an answer only</type>`,
-  "<project>The key of its project</project>",
-  "<content>In Markdown: what is wrong or wanted, what is known about it with the evidence, and how to tell that it is done. Brief: a reader should take it in within a minute.</content>",
-  "<context>In Markdown, for whoever carries on, a person or an agent: the conversation in short. What the user asked for and decided, with the reasons. What was looked at, tried and ruled out. The files, commands, errors and numbers that matter, exactly. What is open. Leave out what the content says already, and small talk. At most 800 words.</context>",
-  `Projects: ${JSON.stringify(projects.map(({ key, name }) => ({ key, name })))}`,
-  here ? `This session works in "${here}": take that one, unless the conversation is clearly about another.` : "Take the one that the conversation is about, and leave the tag empty when you cannot tell.",
+  "Turn what this conversation found into a ticket for the team, whose reader has not seen the conversation. Answer in Markdown, in this form, with nothing before or after it:",
+  "",
+  "# What is wrong or wanted, in one line of at most 100 characters",
+  "",
+  "`type` · `project`",
+  "",
+  "The content: what is wrong or wanted, what is known about it with the evidence, and how to tell that it is done. Brief: a reader should take it in within a minute.",
+  "",
+  `## ${contextHeading(language)}`,
+  "",
+  "For whoever carries on, a person or an agent: the conversation in short. What the user asked for and decided, with the reasons. What was looked at, tried and ruled out. The files, commands, errors and numbers that matter, exactly. What is open. Leave out what the content says already, and small talk. At most 800 words.",
+  "",
+  `The type is one of ${TYPES.join(", ")}: the one that fits, where data is wrong data, feature is something new and question needs an answer only. Keep that line as it is, with the backticks, and the heading "${contextHeading(language)}" word for word: a program reads them. Other headings start at ###.`,
+  `The project is the key of one of these: ${JSON.stringify(projects.map(({ key, name }) => ({ key, name })))}`,
+  here ? `This session works in "${here}": take that one, unless the conversation is clearly about another.` : "Take the one that the conversation is about, and leave it out of the line when you cannot tell.",
   PLACES,
   "Say what you are not sure of. Leave out passwords, tokens and personal data.",
   `Do not change any files. Write in ${language}.`,

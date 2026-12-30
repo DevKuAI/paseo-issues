@@ -75,17 +75,32 @@ test("the context never ends up in the content", () => {
   expect(partsOf("<title>T</title><content>Names `<context>` itself</content>\n<context>C</context>")).toMatchObject({ content: "Names `<context>` itself", context: "C" });
 });
 
-test("the chat shows a draft by its parts, while it is written too, and leaves other messages alone", () => {
-  const whole = "<title>Export times out</title>\n<type>bug</type>\n<project>shop</project>\n<content>\nWith **90** days.\n</content>\n<context>\nTried a.\n</context>";
-  expect(draftIn(whole, false)).toEqual({ title: "Export times out", type: "bug", project: "shop", content: "With **90** days.", context: "Tried a." });
-  // However far it has come, no part of a tag shows, and nothing is in the wrong place.
-  for (let end = 1; end <= whole.length; end++) {
-    const now = draftIn(whole.slice(0, end), true);
+const draft = "# Export times out\n\n`bug` · `shop`\n\nWith **90** days.\n\n### Done when\n\n- a\n\n## Conversation context\n\nTried a.\n\n### Open\n\nb";
+const parts = { title: "Export times out", type: "bug", project: "shop", content: "With **90** days.\n\n### Done when\n\n- a", context: "Tried a.\n\n### Open\n\nb" };
+
+test("a draft is Markdown that reads well by itself, and is taken apart by its headings", () => {
+  expect(partsOf(draft)).toEqual(parts);
+  expect(partsOf(draft.replace("Conversation context", "**对话上下文**：").replace(" · `shop`", ""))).toEqual({ ...parts, project: "" });
+  // A rule before the context belongs to neither.
+  expect(partsOf(draft.replace("\n\n## Con", "\n\n---\n\n## Con"))).toEqual(parts);
+  // Without the line of the type all of it is content, but never the context.
+  expect(partsOf(draft.replace("`bug` · `shop`\n\n", ""))).toEqual({ ...parts, type: "", project: "" });
+  // Text that only speaks of tags is no draft of the older form.
+  expect(partsOf(draft.replace("**90** days", "a <content> tag")).context).toBe(parts.context);
+});
+
+test("the chat shows a draft as a card, while it is written too, and leaves other messages alone", () => {
+  expect(draftIn(draft, false)).toEqual(parts);
+  expect(draftIn("<title>Export times out</title>\n<type>bug</type>\n<project>shop</project>\n<content>\nx\n</content>\n<context>\ny\n</context>", false)).toEqual({ title: "Export times out", type: "bug", project: "shop", content: "x", context: "y" });
+  // However far it has come, the context and its heading do not show in the content.
+  let shown = 0;
+  for (let end = 1; end <= draft.length; end++) {
+    const now = draftIn(draft.slice(0, end), true);
     if (!now) continue;
-    expect(Object.values(now).join("")).not.toMatch(/[<>]/);
-    expect("With **90** days.".startsWith(now.content)).toBe(true);
-    expect("Tried a.".startsWith(now.context)).toBe(true);
+    shown++;
+    expect(parts.content.startsWith(now.content)).toBe(true);
+    expect(parts.context.startsWith(now.context)).toBe(true);
   }
-  expect(draftIn(whole.slice(0, whole.indexOf("90") + 2), true)?.content).toBe("With **90");
-  for (const other of ["Answer with <title>a</title> <type>b</type>", "<title>Page</title>\n<body>", "# Export times out", ""]) expect(draftIn(other, false)).toBeNull();
+  expect(shown).toBeGreaterThan(50);
+  for (const other of ["# Export times out\n\nWith 90 days.", "Say `bug` · `shop`", "# A\n\n`npm test` · `shop`", "## A\n\n`bug`", ""]) expect(draftIn(other, false)).toBeNull();
 });
