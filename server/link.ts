@@ -45,11 +45,10 @@ export const unlink = (paseo: Paseo, agentId: string): Promise<void> =>
     if (!(await ownLabels(agentId))?.[LINKED_LABEL]) return;
     const agent = paseo.agents.ref(agentId);
     await agent.refresh();
-    // First what can fail, so that it can be tried again.
+    // First what can fail, so that it can be tried again. What it submitted was of this ticket, and says nothing of the next.
+    await agent.setMetadata({ [SUBMITTED]: null });
     await agent.update({ labels: NONE });
     await remember(agentId, NONE);
-    // What it submitted was of this ticket, and says nothing of the next.
-    await agent.setMetadata({ [SUBMITTED]: null }).catch(() => undefined);
     await reopen(agent);
   });
 

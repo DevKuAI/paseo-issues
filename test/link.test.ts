@@ -89,11 +89,14 @@ test("after unlinking, the tools it still holds do nothing, and a failed one can
   const comment = ticketTools(`${connection.url}#12`).find(({ name }) => name === "ticket_comment");
   const call = () => comment?.execute({ body: "x" } as never, { agent: { id, provider: "p", cwd: "/" }, paseo } as never);
   await call();
-  const agent = paseo.agents.ref(id) as unknown as { update: unknown };
-  const { update } = agent;
-  agent.update = async () => Promise.reject(new Error("offline"));
-  await expect(unlink(paseo, id)).rejects.toThrow("offline");
-  agent.update = update;
+  const agent = paseo.agents.ref(id) as unknown as Record<"update" | "setMetadata", unknown>;
+  for (const step of ["setMetadata", "update"] as const) {
+    const works = agent[step];
+    agent[step] = async () => Promise.reject(new Error("offline"));
+    await expect(unlink(paseo, id)).rejects.toThrow("offline");
+    expect(labels[TICKET_LABEL]).toBe(`${connection.url}#12`); // still there, to be tried again
+    agent[step] = works;
+  }
   await unlink(paseo, id);
   expect(labels[TICKET_LABEL]).toBe("");
   await expect(call()).rejects.toThrow("no longer has the ticket");
