@@ -9,8 +9,11 @@ const attribute = (text: string) => JSON.stringify(text.replace(/[<>"\n\r]/g, " 
 export type Paths = ReadonlyMap<number, string>;
 const nowhere: Paths = new Map();
 
-/** For what a session writes into a ticket: colleagues, and their agents, read it on other computers. */
-export const PLACES = "Readers have the repository in another folder: give the paths of its files from its root. Leave out where things are on this computer alone, such as the working directory, a worktree, the home folder or temporary files.";
+/**
+ * For what a session writes into a ticket: colleagues, and their agents, read it on other computers. A plugin
+ * may ask for blocks that it draws in the chat; in a ticket they are code, and the chat would show the tags of a draft.
+ */
+export const PLACES = "Readers have the repository in another folder: give the paths of its files from its root. Leave out where things are on this computer alone, such as the working directory, a worktree, the home folder or temporary files. They read it on other pages too: write plain Markdown, with tables and lists where they help, and no blocks that only this chat can draw, such as ```ui or ```app, whatever you were told about replies here.";
 
 /** Goes with files wherever an agent hears of them. */
 const ABOUT_FILES =

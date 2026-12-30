@@ -44,6 +44,7 @@ test("a session writes a ticket for the project it works in", async () => {
   const prompt = run.mock.calls.at(-1)?.[0];
   expect(prompt).toContain('{"key":"other"');
   expect(prompt).toContain('works in "shop"');
+  expect(prompt).toContain("no blocks that only this chat can draw");
   const wrote = async (text: string) => {
     answer({ status: "idle", lastMessage: text });
     await vi.waitFor(async () => expect((await read()).state).toBe("written"));
