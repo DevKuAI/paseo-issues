@@ -1,5 +1,5 @@
 {
-  "tickets": "工单",
+  "tickets": "匠心智远工单系统",
   "ticket": "工单",
   "ticketNumber": "工单 #{{id}}",
   "scope": {
@@ -275,7 +275,7 @@
     "command": "写一张工单，或把当前对话整理成工单",
     "commandHint": "[内容]"
   },
-  "waiting_other": "工单，{{count}} 张等你处理",
+  "waiting_other": "匠心智远工单系统，{{count}} 张等你处理",
   "openTickets": "打开工单",
   "search": "搜索工单",
   "filter": "筛选",

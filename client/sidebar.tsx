@@ -3,6 +3,7 @@ import { Icon, SidebarRow } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { type Scope, type Status, countTickets, preferences, watchTickets } from "../shared/contracts";
+import { MARK } from "./icon";
 import { fontSizes } from "./kit";
 import { useWords } from "./messages";
 
@@ -50,7 +51,7 @@ export function TicketsSidebar(props: PluginSidebarItemProps) {
   const { theme, currentScreen, openScreen } = props;
   return (
     <SidebarRow
-      icon="Ticket"
+      icon={MARK}
       active={currentScreen?.screenId === "tickets"}
       trailing={
         total ? (
@@ -81,7 +82,7 @@ function Overview(props: PluginSidebarItemProps & { counts: Counts | null; total
         onPress={() => openScreen({ screenId: "tickets" })}
         style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: height, paddingHorizontal: 10, borderRadius: 8, backgroundColor: hovered ? c.surface2 : undefined })}
       >
-        <Icon name="Ticket" size={15} color={shown ? c.foreground : c.foregroundMuted} />
+        <Icon icon={MARK} size={15} color={shown ? c.foreground : c.foregroundMuted} />
         <Text style={{ flex: 1, color: c.foreground, fontSize: base, fontWeight: shown ? "600" : "500" }}>{t("tickets")}</Text>
         {total ? <Text style={{ color: c.foregroundMuted, fontSize: sm, fontVariant: ["tabular-nums"] }}>{total}</Text> : null}
       </Pressable>

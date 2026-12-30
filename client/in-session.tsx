@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { LINKED_LABEL, TICKET_LABEL, getTicket, inScope, linkSession, listTickets, unconfirmed, unlinkSession, watchTickets } from "../shared/contracts";
 import { type Action, actionsFor } from "./actions";
+import { MARK } from "./icon";
 import { useShared } from "./kept";
 import { Button, Problem, type Styles, Trouble, useStacked, useStyles } from "./kit";
 import { answer, useWords } from "./messages";
@@ -30,7 +31,7 @@ export function TicketPill({ agentId, theme, layout, showTicket }: PluginCompose
   const [origin, setOrigin] = useShared<Origin | null>(makingKey(agentId), null);
   return (
     <>
-      {ticket ? <ComposerPill icon="Ticket" label={t("ticketNumber", { id: ticket.id })} onPress={showTicket} /> : <ComposerPill icon="TicketPlus" label={t("create.pill")} onPress={() => setOrigin({ agentId })} />}
+      {ticket ? <ComposerPill icon={MARK} label={t("ticketNumber", { id: ticket.id })} onPress={showTicket} /> : <ComposerPill icon="TicketPlus" label={t("create.pill")} onPress={() => setOrigin({ agentId })} />}
       {origin ? <NewTicketModal styles={styles} origin={origin} onClose={() => setOrigin(null)} onCreated={() => setOrigin(null)} /> : null}
     </>
   );
