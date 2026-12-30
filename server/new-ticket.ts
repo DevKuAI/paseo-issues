@@ -56,7 +56,7 @@ export function partsOf(answer: string): { title: string; content: string; conte
   return {
     title: line(inside(head, "title")) || line(first),
     content: inside(said, "content") || rest.join("\n").trim(),
-    context: inside(known, "context") || known.replace("<context>", "").trim(),
+    context: inside(known, "context") || known.replace(/<\/?context>/gu, "").trim(),
     type: inside(head, "type"),
     project: inside(head, "project"),
   };

@@ -151,7 +151,7 @@ function Reply({ agentId, openSettings, ticket, styles }: { agentId: string; ope
 
 /** The ticket of a session, beside it. */
 export function TicketPanel(props: PluginAgentPanelProps & { openSettings(): void }) {
-  const { t } = useWords();
+  const { t, problem } = useWords();
   const { agentId } = props.params;
   const { stacked, onLayout } = useStacked(props.layout.compact);
   const styles = useStyles(props.theme, stacked);
@@ -164,6 +164,7 @@ export function TicketPanel(props: PluginAgentPanelProps & { openSettings(): voi
   const unlink = useMutation({ mutationFn: () => undo({ agentId }) });
   return (
     <View style={styles.screen} onLayout={onLayout}>
+      <Problem styles={styles} text={unlink.error ? problem(unlink.error) : null} />
       {ticket ? (
         <TicketDetail {...props} params={{}} key={`${ticket.server}#${ticket.id}`} server={ticket.server} id={ticket.id} styles={styles} beside={agentId} unlink={linked ? () => unlink.mutate() : undefined} />
       ) : (

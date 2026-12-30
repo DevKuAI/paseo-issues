@@ -4,6 +4,7 @@ import { ticketApi } from "./api";
 import { requireConnection } from "./connection";
 import { whereabouts } from "./git";
 import { describe } from "./prompt";
+import { ownLabels } from "./owned";
 import { SUBMITTED, outdated, ticketOf } from "./sessions";
 
 /** The server sees the user's token; the line tells readers that an agent wrote it, and where its work is. */
@@ -14,18 +15,19 @@ export const signed = (text: string, provider: string, where?: string | null): s
  * reject, assign or write to people outside: the server cannot tell an agent from the person whose
  * token it uses, so what is not offered here is what keeps those to people.
  */
-export function ticketTools(labels: Readonly<Record<string, string>>): AgentToolDefinition[] {
-  // Asked again at every call: the user may have connected to another server since.
-  const own = async () => {
+export function ticketTools(): AgentToolDefinition[] {
+  // Asked again at every call: since the session opened, the user may have connected to another server or taken its ticket away.
+  const own = async (agentId: string) => {
     const connection = await requireConnection();
+    const labels = (await ownLabels(agentId)) ?? {};
     const id = ticketOf(labels, connection.url);
-    if (id === null) throw new Error("This session's ticket is on a ticket server that is no longer connected.");
-    return { api: ticketApi(connection), id };
+    if (id === null) throw new Error("This session has no ticket any more, or its ticket server is no longer connected.");
+    return { api: ticketApi(connection), id, labels };
   };
   // To write, the ticket must still be the user's and in work: after a handover it is the colleague's,
   // and the server would let an admin's old session through.
-  const inWork = async () => {
-    const { api, id } = await own();
+  const inWork = async (agentId: string) => {
+    const { api, id, labels } = await own(agentId);
     const [ticket, me] = await Promise.all([api.ticket(id), api.me()]);
     if (ticket.assignee?.id !== me.id || ticket.status !== "working") {
       throw new Error(`Ticket #${id} is no longer being worked on by this user (status ${ticket.status}). Stop working on it and tell the user.`);
@@ -41,8 +43,8 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
       name: "ticket_read",
       description: "Read the ticket this session works on, with its current status and history.",
       input: z.object({}),
-      async execute() {
-        const { api, id } = await own();
+      async execute(_input, { agent }) {
+        const { api, id } = await own(agent.id);
         return { text: describe(await api.ticket(id)) };
       },
     }),
@@ -51,7 +53,7 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
       description: "Add an internal note to the ticket this session works on, such as a finding or a decision the team should know. The people who reported it do not see it.",
       input: z.object({ body: z.string().min(1).max(20_000).describe("The note, in Markdown") }),
       async execute({ body }, { agent }) {
-        const { api, id } = await inWork();
+        const { api, id } = await inWork(agent.id);
         await api.comment(id, signed(body, agent.provider));
         return { text: "Added." };
       },
@@ -64,7 +66,7 @@ export function ticketTools(labels: Readonly<Record<string, string>>): AgentTool
         verification: z.string().min(1).max(20_000).describe("How it was checked and with what result. Say what was not checked."),
       }),
       async execute({ summary, verification }, { agent, paseo }) {
-        const { api, id } = await inWork();
+        const { api, id } = await inWork(agent.id);
         await api.move(id, "review", signed(`${summary}\n\n${verification}`, agent.provider, await whereabouts(agent.cwd)));
         // Only tells sessions apart: the ticket is submitted by now, with or without it.
         await paseo.agents.ref(agent.id).setMetadata({ [SUBMITTED]: new Date().toISOString() }).catch(() => undefined);

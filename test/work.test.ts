@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { remember } from "../server/owned";
 import type { Paseo } from "../server/sessions";
 import { archive, carryOn, merge, pushBase, resultOf } from "../server/work";
-import { TICKET_LABEL, type Ticket } from "../shared/contracts";
+import { LINKED_LABEL, TICKET_LABEL, type Ticket } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
 // Each step asks Git a dozen things, each a process of its own.
@@ -197,6 +197,11 @@ test("what was accepted elsewhere can still be merged here", async () => {
 test("a session that only carries the ticket's label is not its work", async () => {
   const stranger = { agents: { list: async () => ({ entries: [{ agent: { ...session(worktree).agent, id: "stranger", labels: { [TICKET_LABEL]: `${connection.url}#12` } } }] }) } } as unknown as Paseo;
   expect(await resultOf(stranger, connection, stored, folder)).toBeNull();
+});
+
+test("a session that was only linked has no work of the ticket, even on a branch of that name", async () => {
+  await remember("a", { [TICKET_LABEL]: `${connection.url}#12`, [LINKED_LABEL]: "1" });
+  expect(await resultOf(daemon(), connection, stored, folder)).toBeNull();
 });
 
 test("of two sessions the one that submitted last is reviewed", async () => {

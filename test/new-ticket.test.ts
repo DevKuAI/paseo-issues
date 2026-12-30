@@ -69,5 +69,6 @@ test("the context never ends up in the content", () => {
     expect(partsOf(answer).content).toContain("Text");
     expect(partsOf(answer).content).not.toContain(secret);
   }
+  expect(partsOf("<title>T</title><content>Text</content><context></context>").context).toBe("");
   expect(partsOf("<title>T</title><content>Names `<context>` itself</content>\n<context>C</context>")).toMatchObject({ content: "Names `<context>` itself", context: "C" });
 });

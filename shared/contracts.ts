@@ -12,7 +12,7 @@ export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "no_session", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "old_paseo", "no_session", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */

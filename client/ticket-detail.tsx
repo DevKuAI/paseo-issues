@@ -60,6 +60,7 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
 
   const back = (
     <View style={styles.pageBar}>
+      {props.unlink ? <IconButton styles={styles} showLabel icon="Unlink" label={t("link.undo")} onPress={props.unlink} /> : null}
       {props.beside ? null : <IconButton styles={styles} showLabel icon="ArrowLeft" label={t("back")} onPress={() => props.openScreen({ screenId: "tickets" })} />}
       <View style={styles.grow} />
       <IconButton styles={styles} icon="RefreshCw" label={t("refresh")} disabled={refreshing} onPress={refresh} />
@@ -151,7 +152,6 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
           {comment ? <IconButton styles={styles} showLabel icon="MessageSquarePlus" label={t("action.comment")} onPress={() => setActing(comment)} /> : null}
           {confirmation && !["done", "rejected"].includes(ticket.status) ? <IconButton styles={styles} showLabel icon="FileCheck" label={t("confirm.again")} onPress={() => setConfirming(true)} /> : null}
           <IconButton styles={styles} showLabel icon="UserPlus" label={t("action.assign")} onPress={() => setAssigning(true)} />
-          {props.unlink ? <IconButton styles={styles} showLabel icon="Unlink" label={t("link.undo")} onPress={props.unlink} /> : null}
         </View>
         <Problem styles={styles} text={carryOn.error ? problem(carryOn.error) : null} />
         {startable && !localPath ? (

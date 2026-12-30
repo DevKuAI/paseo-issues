@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { waitWith } from "../server/ask";
 import { askForNote, assign, prepare } from "../server/handover";
-import { askForReply, replyOf } from "../server/reply";
+import { askForReply, forgetReply, replyOf } from "../server/reply";
 import { remember } from "../server/owned";
 import type { Paseo } from "../server/sessions";
 import { TICKET_LABEL } from "../shared/contracts";
@@ -172,8 +172,17 @@ test("a session answers on its ticket, and is waited for without the call that a
   expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Write the answer"));
   await expect(askForReply(daemon(), connection, id, "of another ticket")).rejects.toThrow("no_session");
 
+  // Dropped while it is written, it does not come back.
+  const dropped = await another();
+  let end = (_: object) => {};
+  await askForReply(daemon("idle", () => new Promise((resolve) => (end = resolve))), connection, dropped, "a");
+  forgetReply(connection, dropped, "a");
+  end({ status: "idle", lastMessage: "late" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(replyOf(connection, dropped, "a")).toBeNull();
+
   send.mockRejectedValueOnce(new Error("no permission"));
-  await expect(askForReply(daemon(), connection, id, "a")).rejects.toThrow("no permission");
-  expect(replyOf(connection, id, "a")?.state).toBe("failed");
-  expect(replyOf(connection, id, "b")).toBeNull(); // another session on the same ticket has its own
+  await expect(askForReply(daemon(), connection, dropped, "a")).rejects.toThrow("no permission");
+  expect(replyOf(connection, dropped, "a")?.state).toBe("failed");
+  expect(replyOf(connection, dropped, "b")).toBeNull(); // another session on the same ticket has its own
 });

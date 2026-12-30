@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import { type Choice, type Session, TEXT_LABEL, TICKET_LABEL, type Ticket, plain } from "../shared/contracts";
+import { type Choice, LINKED_LABEL, type Session, TEXT_LABEL, TICKET_LABEL, type Ticket, plain } from "../shared/contracts";
 import { fail } from "./connection";
 import { ownLabels } from "./owned";
 
@@ -30,7 +30,10 @@ export const outdated = (labels: Readonly<Record<string, string>> | undefined, t
 /** When an agent last submitted its ticket, in its metadata: of several on one ticket, that one's work is reviewed. */
 export const SUBMITTED = "paseo-issues.submitted";
 
-/** A ticket's agents, the one that started or submitted last first. */
+/** Whether a session was started for its ticket: its folder and branch are the ticket's. One that was linked may be about anything else besides. */
+export const isStarted = ({ labels }: { labels: Readonly<Record<string, string>> }): boolean => !labels[LINKED_LABEL];
+
+/** A ticket's agents, the one that started or submitted last first; one that was only linked comes after them until it submits. */
 export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise<(Session & { cwd: string; workspaceId: string | null; labels: Record<string, string> })[]> {
   const label = labelOf(url, id);
   const { entries } = await paseo.agents.list({ filter: { labels: { [TICKET_LABEL]: label } } });
@@ -42,9 +45,10 @@ export async function sessionsOf(paseo: Paseo, url: string, id: number): Promise
     .map((agent) => ({ agentId: agent.id, title: agent.title ?? null, status: agent.status, cwd: agent.cwd, workspaceId: agent.workspaceId ?? null, labels: agent.labels }));
 }
 
-const lastOf = ({ createdAt, metadata }: { createdAt: string; metadata?: Record<string, unknown> }): string => {
+const lastOf = ({ createdAt, metadata, labels }: { createdAt: string; metadata?: Record<string, unknown>; labels: Record<string, string> }): string => {
   const submitted = metadata?.[SUBMITTED];
-  return typeof submitted === "string" && submitted > createdAt ? submitted : createdAt;
+  const began = isStarted({ labels }) ? createdAt : "";
+  return typeof submitted === "string" && submitted > began ? submitted : began;
 };
 
 /** Notes that the work of this session was submitted. It only tells sessions apart: the ticket has moved by now. */

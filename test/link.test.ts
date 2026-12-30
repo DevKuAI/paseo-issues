@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { writeConnection } from "../server/connection";
 import { link, unlink } from "../server/link";
 import { ownLabels, remember } from "../server/owned";
+import { ticketTools } from "../server/tools";
 import { type Paseo, ticketOf } from "../server/sessions";
 import { LINKED_LABEL, TICKET_LABEL, type Ticket } from "../shared/contracts";
 import { ticket } from "./fixtures";
@@ -64,4 +66,34 @@ test("a colleague's ticket is not taken, and a session started for its ticket st
   await remember(id, { [TICKET_LABEL]: `${connection.url}#5` });
   await unlink(paseo, id);
   expect(ticketOf((await ownLabels(id)) ?? {}, connection.url)).toBe(5);
+});
+
+test("of two tickets chosen at once, one is taken", async () => {
+  const { id, paseo } = session();
+  const both = await Promise.allSettled([link(paseo, connection, 12, id), link(paseo, connection, 13, id)]);
+  expect(both.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
+  expect(moved).toEqual(["working"]);
+});
+
+test("a host that cannot link does not take the ticket", async () => {
+  const old = { agents: { ref: () => ({ status: "idle", refresh: async () => ({}) }) } } as unknown as Paseo;
+  await expect(link(old, connection, 12, "old")).rejects.toThrow("old_paseo");
+  expect(moved).toEqual([]);
+});
+
+test("after unlinking, the tools it still holds do nothing, and a failed one can be tried again", async () => {
+  await writeConnection(connection);
+  const { id, labels, paseo } = session("running");
+  await link(paseo, connection, 12, id);
+  const comment = ticketTools().find(({ name }) => name === "ticket_comment");
+  const call = () => comment?.execute({ body: "x" } as never, { agent: { id, provider: "p", cwd: "/" }, paseo } as never);
+  await call();
+  const agent = paseo.agents.ref(id) as unknown as { update: unknown };
+  const { update } = agent;
+  agent.update = async () => Promise.reject(new Error("offline"));
+  await expect(unlink(paseo, id)).rejects.toThrow("offline");
+  agent.update = update;
+  await unlink(paseo, id);
+  expect(labels[TICKET_LABEL]).toBe("");
+  await expect(call()).rejects.toThrow("no ticket any more");
 });

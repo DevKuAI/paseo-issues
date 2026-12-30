@@ -21,7 +21,8 @@ export async function ask(paseo: Paseo, session: { agentId: string; status: stri
   // After a restart of the daemon a session is closed until it is spoken to.
   if (busy.has(session.agentId) || (session.status !== "idle" && session.status !== "closed")) return fail("agent_busy");
   busy.add(session.agentId);
-  drafts.set(key, { state: "writing", text: "" });
+  const asked: Draft = { state: "writing", text: "" };
+  drafts.set(key, asked);
   try {
     await paseo.agents.ref(session.agentId).send(prompt);
   } catch (error) {
@@ -38,6 +39,7 @@ export async function ask(paseo: Paseo, session: { agentId: string; status: stri
     )
     .then((draft) => {
       busy.delete(session.agentId);
-      drafts.set(key, draft);
+      // Forgotten in the meantime, it is not wanted any more.
+      if (drafts.get(key) === asked) drafts.set(key, draft);
     });
 }

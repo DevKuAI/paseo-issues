@@ -247,7 +247,7 @@ export default function contribute(server: PluginServerContext) {
   server.addHook("agent.open.before", async ({ request }) => {
     const [connection, labels] = await Promise.all([readConnection(), ownLabels(request.agentId, request.labels)]);
     if (!connection || !labels || ticketOf(labels, connection.url) === null) return;
-    return { ...request, tools: [...request.tools, ...ticketTools(labels)] };
+    return { ...request, tools: [...request.tools, ...ticketTools()] };
   });
 
   return watcher.stop;

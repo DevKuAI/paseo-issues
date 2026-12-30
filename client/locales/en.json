@@ -160,6 +160,7 @@
     "no_base_branch": "The project's default branch does not exist in this repository. Check it on the ticket server, or start in the project folder.",
     "base_diverged": "The project's default branch differs between this host and origin, each with commits of its own. Bring them together first, or start in the project folder.",
     "no_work_branch": "The branch this ticket was handed over with is not on origin. Ask your colleague to push it, or start without it.",
+    "old_paseo": "To link a ticket, Paseo 0.23 or later is needed. Update it first.",
     "already_linked": "This session has a ticket already. Unlink that first.",
     "no_session": "There is no session for this ticket on this host. Refresh, or start one.",
     "outdated_session": "The client has agreed to another text since that session was started. Start another session.",

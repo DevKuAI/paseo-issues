@@ -37,7 +37,9 @@ async function call(name: string, input: object) {
     }
     return Response.json(stored);
   });
-  const tool = ticketTools({ [TICKET_LABEL]: `${url}#12`, ...marked }).find((item) => item.name === name);
+  const { remember } = await import("../server/owned");
+  await remember("a", { [TICKET_LABEL]: `${url}#12`, ...marked });
+  const tool = ticketTools().find((item) => item.name === name);
   if (!tool) throw new Error(`no tool ${name}`);
   await tool.execute(input as never, { agent: { id: "a", provider: "claude", cwd: "/" }, paseo: { agents: { ref: () => ({ setMetadata }) } } } as never);
   return sent;
@@ -45,7 +47,7 @@ async function call(name: string, input: object) {
 
 test("an agent can read, note and submit, and nothing more", async () => {
   const { ticketTools } = await import("../server/tools");
-  expect(ticketTools({}).map((tool) => tool.name)).toEqual(["ticket_read", "ticket_comment", "ticket_submit"]);
+  expect(ticketTools().map((tool) => tool.name)).toEqual(["ticket_read", "ticket_comment", "ticket_submit"]);
 });
 
 test("a note stays inside the team and says that an agent wrote it", async () => {
