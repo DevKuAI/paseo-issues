@@ -10,7 +10,7 @@ import { AssignModal } from "./assign-modal";
 import { ConfirmModal } from "./confirm-modal";
 import { Files, useFiles } from "./files";
 import { forget, useKept } from "./kept";
-import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble } from "./kit";
+import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble, Waiting } from "./kit";
 import { answer, useWords } from "./messages";
 import { StartModal } from "./start-modal";
 import { demote } from "./text";
@@ -324,6 +324,8 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
   const [missing, setMissing] = useState(false);
   const writes = WRITTEN.includes(action.name) ? (props.writer ?? "") : "";
   const writer = useWriter({ server: props.server, id: props.ticket.id, agentId: writes }, props.auto ?? false, draft, note, setNote);
+  // An empty field would look like the session's answer.
+  const waiting = writer.writing && !note;
   const move = useRpc(moveTicket);
   const comment = useRpc(commentTicket);
   const merge = useRpc(mergeWork);
@@ -378,23 +380,26 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
   return (
     <Modal title={`${t(`action.${action.name}`)} · #${props.ticket.id}`} open onOpenChange={(open) => !open && props.onClose()}>
       <Modal.Content>
-        <Field
-          styles={styles}
-          inputRef={input}
-          error={missing ? t("note.required") : null}
-          label={t(action.name === "comment" ? "note.comment" : action.note === "optional" ? "note.optional" : "note.label")}
-          value={note}
-          autoFocus
-          onChange={(value) => {
-            setNote(value);
-            setMissing(false);
-          }}
-          hint={action.note === "public" && props.ticket.from_service ? t("note.alwaysPublic") : undefined}
-          disabled={writer.writing}
-        />
-        {writes ? (
+        {writer.writing ? <Waiting styles={styles} text={t("reply.writing")} hint={t("reply.writingHint")} /> : null}
+        {waiting ? null : (
+          <Field
+            styles={styles}
+            inputRef={input}
+            error={missing ? t("note.required") : null}
+            label={t(action.name === "comment" ? "note.comment" : action.note === "optional" ? "note.optional" : "note.label")}
+            value={note}
+            autoFocus
+            onChange={(value) => {
+              setNote(value);
+              setMissing(false);
+            }}
+            hint={action.note === "public" && props.ticket.from_service ? t("note.alwaysPublic") : undefined}
+            disabled={writer.writing}
+          />
+        )}
+        {writes && !writer.writing ? (
           <View style={styles.row}>
-            <Button styles={styles} label={t(writer.writing ? "reply.writing" : "reply.write")} disabled={writer.writing} onPress={() => writer.write()} />
+            <Button styles={styles} label={t("reply.write")} onPress={() => writer.write()} />
           </View>
         ) : null}
         <Problem styles={styles} text={writer.error} />
@@ -408,8 +413,9 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
           <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t(`action.${action.name}`)} disabled={send.isPending || writer.writing || files.busy} onPress={submit} />
           <Button
             styles={styles}
-            label={t("cancel")}
+            label={t(waiting ? "later" : "cancel")}
             onPress={() => {
+              if (waiting) return props.onClose();
               forget(draft);
               writer.done();
               props.onClose();

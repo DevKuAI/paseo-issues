@@ -92,6 +92,7 @@
     "optional": "Note (optional)"
   },
   "cancel": "Cancel",
+  "later": "Close and check later",
   "sending": "Sending…",
   "start": {
     "title": "Start on #{{id}}",
@@ -250,6 +251,7 @@
     "pill": "Answer on the ticket",
     "write": "Have the session write it",
     "writing": "The session is writing…",
+    "writingHint": "Its text will appear here for you to check and send. You can close this window and open it again later.",
     "failed": "The session did not write it. Open the session to see why, or write it yourself."
   },
   "create": {
@@ -262,6 +264,8 @@
     "name": "Title",
     "content": "Content",
     "writing": "The session is writing the ticket…",
+    "writingHint": "The title, the content and the rest will appear here for you to check. You can close this window and press \"Make a ticket\" again later.",
+    "rewritingHint": "It will replace the title, the content and the context above.",
     "failed": "The session did not write a ticket. Open it to see why, or fill in the fields yourself.",
     "again": "Let the session write it again",
     "check": "Check the text before you create the ticket: everyone in the project can read it.",

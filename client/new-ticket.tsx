@@ -9,7 +9,7 @@ import { useConfirmation } from "./confirmation";
 import { openDraft } from "./drafts";
 import { useFiles } from "./files";
 import { forget, useKept } from "./kept";
-import { Button, Field, Options, Problem, type Styles, Switch } from "./kit";
+import { Button, Field, Options, Problem, type Styles, Switch, Waiting } from "./kit";
 import { useWords } from "./messages";
 
 const MAX_TITLE = 255;
@@ -108,6 +108,8 @@ function Form(props: Props & ProjectList) {
     setProject((chosen) => chosen ?? written.project);
   }, [written, used, setUsed, setTitle, setContent, setContext, setType, setProject]);
   const writing = agentId !== null && !draft.isError && !write.isError && (draft.isPending || write.isPending || state === "writing" || (state === null && isIdle));
+  // After a restart of the daemon nothing is being written any more.
+  const failed = !writing && (state === "failed" || (state === null && write.isSuccess));
 
   const make = useRpc(createTicket);
   const send = useMutation({
@@ -134,10 +136,20 @@ function Form(props: Props & ProjectList) {
     (!title.trim() ? titleRef : !content.trim() ? contentRef : projectRef).current?.focus();
   };
   const missing = (text: string, lacks: boolean) => (checked && lacks ? text : null);
+  // Nothing to correct yet, and the session fills in most of the form: empty fields would look like its answer.
+  if (writing && !title && !content && !context) {
+    return (
+      <>
+        <Waiting styles={styles} text={t("create.writing")} hint={t("create.writingHint")} />
+        <View style={styles.row}>
+          <Button styles={styles} label={t("later")} onPress={props.onClose} />
+        </View>
+      </>
+    );
+  }
   return (
     <>
-      {writing ? <Text style={styles.muted}>{t("create.writing")}</Text> : null}
-      {state === "failed" ? <Text style={styles.danger}>{t("create.failed")}</Text> : null}
+      {failed ? <Text style={styles.danger}>{t("create.failed")}</Text> : null}
       {draft.isError ? <Text style={styles.danger}>{problem(draft.error)}</Text> : null}
       <Problem styles={styles} text={write.error ? problem(write.error) : null} />
       <Field
@@ -184,6 +196,8 @@ function Form(props: Props & ProjectList) {
         </>
       ) : null}
       <Problem styles={styles} text={send.error ? problem(send.error) : null} />
+      {/* Where the user asked for it, and where the main button waits for it. */}
+      {writing ? <Waiting styles={styles} text={t("create.writing")} hint={t("create.rewritingHint")} /> : null}
       <View style={styles.row}>
         <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("create.submit")} disabled={send.isPending || writing || files.busy} onPress={submit} />
         {agentId && !writing ? <Button styles={styles} label={t("create.again")} onPress={() => writeNow()} /> : null}

@@ -1,7 +1,7 @@
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, type LayoutChangeEvent, Pressable, Text, type TextInput as NativeTextInput, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, type LayoutChangeEvent, Pressable, Text, type TextInput as NativeTextInput, View } from "react-native";
 
 import { useWords } from "./messages";
 
@@ -79,6 +79,7 @@ export function useStyles(theme: Theme, compact: boolean) {
       /** Where an action would be that this row does not have, so that each keeps its place. */
       noAction: { width: 30 },
       welcome: { paddingHorizontal: pad, paddingTop: 48, gap: 12, maxWidth: 480, width: "100%", alignSelf: "center" },
+      waiting: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 12, borderRadius: 8, backgroundColor: c.surface2 },
       nothing: { alignItems: "center", gap: 12, padding: 40 },
 
       heading: { color: c.foreground, fontSize: theme.fontSize?.xl ?? 20, fontWeight: "600" },
@@ -173,6 +174,19 @@ export function Problem({ styles, text }: { styles: Styles; text: string | null 
       {text}
     </Text>
   ) : null;
+}
+
+/** A text is on its way: in the place of the empty field it will fill, which would look like nothing came. */
+export function Waiting({ styles, text, hint }: { styles: Styles; text: string; hint?: string }) {
+  return (
+    <View role="status" style={styles.waiting}>
+      <ActivityIndicator size="small" color={styles.colors.foreground} />
+      <View style={[styles.grow, { gap: 2 }]}>
+        <Text style={styles.title}>{text}</Text>
+        {hint ? <Text style={styles.muted}>{hint}</Text> : null}
+      </View>
+    </View>
+  );
 }
 
 type Press = { pressed: boolean; hovered?: boolean };
