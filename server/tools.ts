@@ -1,5 +1,6 @@
 import { type AgentToolDefinition, defineAgentTool } from "@getpaseo/plugin/server";
 import { z } from "zod";
+import { TICKET_LABEL } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { requireConnection } from "./connection";
 import { whereabouts } from "./git";
@@ -15,13 +16,14 @@ export const signed = (text: string, provider: string, where?: string | null): s
  * reject, assign or write to people outside: the server cannot tell an agent from the person whose
  * token it uses, so what is not offered here is what keeps those to people.
  */
-export function ticketTools(): AgentToolDefinition[] {
-  // Asked again at every call: since the session opened, the user may have connected to another server or taken its ticket away.
+export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
+  // Asked again at every call: since the session opened with `ticket`, the user may have connected to another server,
+  // taken the ticket away or given it another. A turn that began on one does not go on with the next.
   const own = async (agentId: string) => {
     const connection = await requireConnection();
     const labels = (await ownLabels(agentId)) ?? {};
     const id = ticketOf(labels, connection.url);
-    if (id === null) throw new Error("This session has no ticket any more, or its ticket server is no longer connected.");
+    if (id === null || labels[TICKET_LABEL] !== ticket) throw new Error("This session no longer has the ticket it was opened with, or its ticket server is no longer connected.");
     return { api: ticketApi(connection), id, labels };
   };
   // To write, the ticket must still be the user's and in work: after a handover it is the colleague's,

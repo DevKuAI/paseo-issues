@@ -17,6 +17,7 @@ import { ticketTools } from "./server/tools";
 import { watch } from "./server/watch";
 import { archive, carryOn, merge, pushBase, resultOf } from "./server/work";
 import {
+  TICKET_LABEL,
   type Me,
   OPEN,
   type Preferences,
@@ -247,7 +248,7 @@ export default function contribute(server: PluginServerContext) {
   server.addHook("agent.open.before", async ({ request }) => {
     const [connection, labels] = await Promise.all([readConnection(), ownLabels(request.agentId, request.labels)]);
     if (!connection || !labels || ticketOf(labels, connection.url) === null) return;
-    return { ...request, tools: [...request.tools, ...ticketTools()] };
+    return { ...request, tools: [...request.tools, ...ticketTools(labels[TICKET_LABEL])] };
   });
 
   return watcher.stop;

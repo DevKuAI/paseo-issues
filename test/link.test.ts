@@ -3,7 +3,7 @@ import { writeConnection } from "../server/connection";
 import { link, unlink } from "../server/link";
 import { ownLabels, remember } from "../server/owned";
 import { ticketTools } from "../server/tools";
-import { type Paseo, ticketOf } from "../server/sessions";
+import { type Paseo, SUBMITTED, ticketOf } from "../server/sessions";
 import { LINKED_LABEL, TICKET_LABEL, type Ticket } from "../shared/contracts";
 import { ticket } from "./fixtures";
 
@@ -12,6 +12,7 @@ const connection = { url: "https://issues.example.com", token: "t" };
 let stored: Ticket;
 let moved: string[];
 let agents = 0;
+let cleared: object;
 
 beforeEach(() => {
   stored = ticket({ id: 12, status: "ready", assignee: null });
@@ -31,7 +32,7 @@ const session = (status = "idle") => {
   const id = `linked-${++agents}`;
   const labels: Record<string, string> = {};
   const reload = vi.fn(async () => ({}));
-  const agent = { status, refresh: async () => ({}), reload, update: async (patch: { labels: object }) => void Object.assign(labels, patch.labels) };
+  const agent = { status, refresh: async () => ({}), reload, setMetadata: async (patch: object) => void (cleared = patch), update: async (patch: { labels: object }) => void Object.assign(labels, patch.labels) };
   return { id, labels, reload, paseo: { agents: { ref: () => agent } } as unknown as Paseo };
 };
 
@@ -85,7 +86,7 @@ test("after unlinking, the tools it still holds do nothing, and a failed one can
   await writeConnection(connection);
   const { id, labels, paseo } = session("running");
   await link(paseo, connection, 12, id);
-  const comment = ticketTools().find(({ name }) => name === "ticket_comment");
+  const comment = ticketTools(`${connection.url}#12`).find(({ name }) => name === "ticket_comment");
   const call = () => comment?.execute({ body: "x" } as never, { agent: { id, provider: "p", cwd: "/" }, paseo } as never);
   await call();
   const agent = paseo.agents.ref(id) as unknown as { update: unknown };
@@ -95,5 +96,8 @@ test("after unlinking, the tools it still holds do nothing, and a failed one can
   agent.update = update;
   await unlink(paseo, id);
   expect(labels[TICKET_LABEL]).toBe("");
-  await expect(call()).rejects.toThrow("no ticket any more");
+  await expect(call()).rejects.toThrow("no longer has the ticket");
+  expect(cleared).toEqual({ [SUBMITTED]: null });
+  await link(paseo, connection, 13, id); // what began on one ticket does not go on with the next
+  await expect(call()).rejects.toThrow("no longer has the ticket");
 });

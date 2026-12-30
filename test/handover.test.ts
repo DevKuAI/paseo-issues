@@ -181,6 +181,16 @@ test("a session answers on its ticket, and is waited for without the call that a
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(replyOf(connection, dropped, "a")).toBeNull();
 
+  // Nor does one whose asking then fails.
+  let refuse = (_: Error) => {};
+  send.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)));
+  const asking2 = askForReply(daemon(), connection, dropped, "a");
+  await vi.waitFor(() => expect(replyOf(connection, dropped, "a")?.state).toBe("writing"));
+  forgetReply(connection, dropped, "a");
+  refuse(new Error("gone"));
+  await expect(asking2).rejects.toThrow("gone");
+  expect(replyOf(connection, dropped, "a")).toBeNull();
+
   send.mockRejectedValueOnce(new Error("no permission"));
   await expect(askForReply(daemon(), connection, dropped, "a")).rejects.toThrow("no permission");
   expect(replyOf(connection, dropped, "a")?.state).toBe("failed");

@@ -2,7 +2,7 @@ import { LINKED_LABEL, TEXT_LABEL, TICKET_LABEL } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { ownLabels, remember } from "./owned";
-import { type Paseo, labelOf, textMark, ticketOf } from "./sessions";
+import { type Paseo, SUBMITTED, labelOf, textMark, ticketOf } from "./sessions";
 
 /** What a session has once it is no longer a ticket's: labels are merged, never removed. */
 const NONE = { [TICKET_LABEL]: "", [TEXT_LABEL]: "", [LINKED_LABEL]: "" };
@@ -48,6 +48,8 @@ export const unlink = (paseo: Paseo, agentId: string): Promise<void> =>
     // First what can fail, so that it can be tried again.
     await agent.update({ labels: NONE });
     await remember(agentId, NONE);
+    // What it submitted was of this ticket, and says nothing of the next.
+    await agent.setMetadata({ [SUBMITTED]: null }).catch(() => undefined);
     await reopen(agent);
   });
 

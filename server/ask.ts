@@ -27,7 +27,7 @@ export async function ask(paseo: Paseo, session: { agentId: string; status: stri
     await paseo.agents.ref(session.agentId).send(prompt);
   } catch (error) {
     busy.delete(session.agentId);
-    drafts.set(key, { state: "failed", text: "" });
+    if (drafts.get(key) === asked) drafts.set(key, { state: "failed", text: "" });
     throw error;
   }
   void (own ?? paseo).agents
