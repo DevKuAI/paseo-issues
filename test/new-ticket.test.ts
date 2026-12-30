@@ -3,8 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { draftFrom, forgetDraft, partsOf, readDraft } from "../server/new-ticket";
+import { draftFrom, forgetDraft, readDraft } from "../server/new-ticket";
 import type { Paseo } from "../server/sessions";
+import { draftIn, partsOf } from "../shared/draft";
 import { ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
@@ -71,4 +72,19 @@ test("the context never ends up in the content", () => {
   }
   expect(partsOf("<title>T</title><content>Text</content><context></context>").context).toBe("");
   expect(partsOf("<title>T</title><content>Names `<context>` itself</content>\n<context>C</context>")).toMatchObject({ content: "Names `<context>` itself", context: "C" });
+});
+
+test("the chat shows a draft by its parts, while it is written too, and leaves other messages alone", () => {
+  const whole = "<title>Export times out</title>\n<type>bug</type>\n<project>shop</project>\n<content>\nWith **90** days.\n</content>\n<context>\nTried a.\n</context>";
+  expect(draftIn(whole, false)).toEqual({ title: "Export times out", type: "bug", project: "shop", content: "With **90** days.", context: "Tried a." });
+  // However far it has come, no part of a tag shows, and nothing is in the wrong place.
+  for (let end = 1; end <= whole.length; end++) {
+    const now = draftIn(whole.slice(0, end), true);
+    if (!now) continue;
+    expect(Object.values(now).join("")).not.toMatch(/[<>]/);
+    expect("With **90** days.".startsWith(now.content)).toBe(true);
+    expect("Tried a.".startsWith(now.context)).toBe(true);
+  }
+  expect(draftIn(whole.slice(0, whole.indexOf("90") + 2), true)?.content).toBe("With **90");
+  for (const other of ["Answer with <title>a</title> <type>b</type>", "<title>Page</title>\n<body>", "# Export times out", ""]) expect(draftIn(other, false)).toBeNull();
 });

@@ -1,5 +1,6 @@
 import type { PluginAgentCommandContext, PluginAgentPanelProps, PluginClientContext, PluginComposerPillItemProps, PluginScreenProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { messages } from "./client/messages";
+import { DraftCard, draftData } from "./client/draft-card";
 import { give } from "./client/drafts";
 import { ReplyPill, TicketPanel, TicketPill, makingKey } from "./client/in-session";
 import { MARK } from "./client/icon";
@@ -8,6 +9,7 @@ import { SettingsScreen } from "./client/settings-screen";
 import type { GivenSetup } from "./client/setup-screen";
 import { TicketsSidebar } from "./client/sidebar";
 import { TicketsScreen } from "./client/tickets-screen";
+import { draftIn } from "./shared/draft";
 
 export default function contribute(client: PluginClientContext) {
   const openSettings = () => client.openSettings("settings");
@@ -50,6 +52,15 @@ export default function contribute(client: PluginClientContext) {
     client.addComposerPillItem({ id: "ticket", title: messages.message("ticket"), Component: (props: PluginComposerPillItemProps) => <TicketPill {...props} showTicket={() => showTicket(props)} /> }),
     client.addComposerPillItem({ id: "reply", title: messages.message("reply.pill"), Component: (props: PluginComposerPillItemProps) => <ReplyPill {...props} openSettings={openSettings} showTicket={() => showTicket(props)} /> }),
     client.addAgentPanel({ id: "ticket", title: messages.message("ticket"), icon: MARK, locations: ["explorer", "workspace"], minWidth: 420, Component: (props: PluginAgentPanelProps) => <TicketPanel {...props} openSettings={openSettings} /> }),
+    client.addTimelineTransformer({
+      id: "ticket-draft",
+      query: { itemType: "assistant_message" },
+      transform: ({ item, phase }) => {
+        const data = draftIn(item.text, phase === "streaming");
+        return data ? { items: [{ type: "plugin", kind: "ticket-draft", version: 1, data }] } : undefined;
+      },
+    }),
+    client.addTimelineRenderer({ kind: "ticket-draft", version: 1, schema: draftData, Component: DraftCard }),
     client.addSettingsScreen({ id: "settings", title: messages.message("tickets"), icon: MARK, Component: Settings }),
   ];
   return () => removers.forEach((remove) => remove());

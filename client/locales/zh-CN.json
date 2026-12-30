@@ -249,6 +249,9 @@
     "failed": "会话没有写出来。请打开会话查看，或自己填写。"
   },
   "create": {
+    "draft": "工单草稿",
+    "showContext": "展开对话上下文",
+    "hideContext": "收起对话上下文",
     "project": "项目",
     "type": "类型",
     "priority": "优先级",

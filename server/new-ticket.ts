@@ -1,4 +1,5 @@
 import { type NewTicketDraft, type Project, TYPES } from "../shared/contracts";
+import { partsOf } from "../shared/draft";
 import { ticketApi } from "./api";
 import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
@@ -33,35 +34,6 @@ async function sessionOf(paseo: Paseo, agentId: string) {
 export async function draftFrom(paseo: Paseo, connection: Connection, agentId: string, language: string): Promise<void> {
   const [session, projects] = await Promise.all([sessionOf(paseo, agentId), ticketApi(connection).projects()]);
   await ask(paseo, session, keyOf(connection, agentId), request(language, projects, await projectOf(session.cwd, projects)));
-}
-
-const line = (text: string) => text.replace(/<\/?[a-z]+>/gu, "").replace(/^\s*#+\s*|\*\*/gu, "").replace(/\s+/gu, " ").trim().slice(0, 255);
-/** What stands in a tag, up to its last end: a long text may name the tag itself. */
-const inside = (text: string, tag: string): string => {
-  const from = text.indexOf(`<${tag}>`);
-  const to = text.lastIndexOf(`</${tag}>`);
-  return from >= 0 && to > from ? text.slice(from + tag.length + 2, to).trim() : "";
-};
-
-/**
- * The parts of an answer. The context is cut off first, whatever else is amiss: it is for the team, and must
- * not end up in the content. An agent may not keep to the tags: then the first line is the title, and the
- * user sorts out the rest.
- */
-export function partsOf(answer: string): { title: string; content: string; context: string; type: string; project: string } {
-  const text = answer.trim();
-  const at = /<\/content>\s*<context>/u.exec(text);
-  const cut = at ? at.index + at[0].length - "<context>".length : text.indexOf("<context>");
-  const [said, known] = cut < 0 ? [text, ""] : [text.slice(0, cut).trim(), text.slice(cut)];
-  const head = said.split("<content>")[0] ?? "";
-  const [first = "", ...rest] = said.split("\n");
-  return {
-    title: line(inside(head, "title")) || line(first),
-    content: inside(said, "content") || rest.join("\n").trim(),
-    context: inside(known, "context") || known.replace(/<\/?context>/gu, "").trim(),
-    type: inside(head, "type"),
-    project: inside(head, "project"),
-  };
 }
 
 /** What the session wrote so far. The project is the one it names, else that of its folder. */

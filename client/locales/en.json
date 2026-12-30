@@ -253,6 +253,9 @@
     "failed": "The session did not write it. Open the session to see why, or write it yourself."
   },
   "create": {
+    "draft": "Ticket draft",
+    "showContext": "Show the conversation's context",
+    "hideContext": "Hide the conversation's context",
     "project": "Project",
     "type": "Type",
     "priority": "Priority",
