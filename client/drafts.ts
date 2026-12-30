@@ -1,6 +1,14 @@
+import type { TicketFile } from "../shared/contracts";
 import { forget, keep, peek, take } from "./kept";
 
 const MAX_TITLE = 255;
+
+/** With the picture of the session it is, if any: that one is not offered again while it is there. */
+export type Chosen = TicketFile & { picture?: string };
+/** The files of a draft. Uploads not submitted yet are their sender's alone, so they say whose they are. `pictured` is whether the session's pictures were brought. */
+export type Attached = { owner: string; files: readonly Chosen[]; pictured: boolean };
+/** What of it is `owner`'s: nothing when another account began it, on whatever client the account was changed. */
+export const attachedOf = (kept: Attached | null, owner: string): Attached => (kept?.owner === owner ? kept : { owner, files: [], pictured: false });
 
 /** What the user typed after /ticket, until the form for it opens. */
 const givenKey = (id: string) => `given:${id}`;
@@ -30,7 +38,7 @@ export function openDraft(server: string, { agentId, given }: { agentId?: string
   const beside = `new:${server}:${given}:`;
   const text = given ? (take(givenKey(given)) as Given | undefined) : undefined;
   if (!text) return given && peek(`${beside}title`) !== undefined ? beside : own;
-  const key = peek(`${own}title`) || peek(`${own}content`) ? beside : own;
+  const key = peek(`${own}title`) || peek(`${own}content`) || (peek(`${own}files`) as Attached | undefined)?.files.length ? beside : own;
   forget(key);
   for (const [name, value] of Object.entries(text)) keep(`${key}${name}`, value);
   return key;

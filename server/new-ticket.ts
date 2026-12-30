@@ -4,6 +4,7 @@ import { ask, draftOf, forget } from "./ask";
 import { type Connection, fail } from "./connection";
 import { originOf } from "./git";
 import { remoteKey } from "./projects";
+import { PLACES } from "./prompt";
 import type { Paseo } from "./sessions";
 
 const request = (language: string, projects: readonly Project[], here: string | null) => [
@@ -15,6 +16,7 @@ const request = (language: string, projects: readonly Project[], here: string | 
   "<context>In Markdown, for whoever carries on, a person or an agent: the conversation in short. What the user asked for and decided, with the reasons. What was looked at, tried and ruled out. The files, commands, errors and numbers that matter, exactly. What is open. Leave out what the content says already, and small talk. At most 800 words.</context>",
   `Projects: ${JSON.stringify(projects.map(({ key, name }) => ({ key, name })))}`,
   here ? `This session works in "${here}": take that one, unless the conversation is clearly about another.` : "Take the one that the conversation is about, and leave the tag empty when you cannot tell.",
+  PLACES,
   "Say what you are not sure of. Leave out passwords, tokens and personal data.",
   `Do not change any files. Write in ${language}.`,
 ].join("\n");

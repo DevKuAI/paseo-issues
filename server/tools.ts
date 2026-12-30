@@ -3,8 +3,9 @@ import { z } from "zod";
 import { TICKET_LABEL } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { requireConnection } from "./connection";
+import { localFiles } from "./files";
 import { whereabouts } from "./git";
-import { describe } from "./prompt";
+import { PLACES, describe } from "./prompt";
 import { ownLabels } from "./owned";
 import { SUBMITTED, outdated, ticketOf } from "./sessions";
 
@@ -43,16 +44,17 @@ export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
   return [
     defineAgentTool({
       name: "ticket_read",
-      description: "Read the ticket this session works on, with its current status and history.",
+      description: "Read the ticket this session works on, with its current status, history and files.",
       input: z.object({}),
       async execute(_input, { agent }) {
         const { api, id } = await own(agent.id);
-        return { text: describe(await api.ticket(id)) };
+        const ticket = await api.ticket(id);
+        return { text: describe(ticket, await localFiles(api, ticket)) };
       },
     }),
     defineAgentTool({
       name: "ticket_comment",
-      description: "Add an internal note to the ticket this session works on, such as a finding or a decision the team should know. The people who reported it do not see it.",
+      description: `Add an internal note to the ticket this session works on, such as a finding or a decision the team should know. The people who reported it do not see it. ${PLACES}`,
       input: z.object({ body: z.string().min(1).max(20_000).describe("The note, in Markdown") }),
       async execute({ body }, { agent }) {
         const { api, id } = await inWork(agent.id);
@@ -62,7 +64,7 @@ export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
     }),
     defineAgentTool({
       name: "ticket_submit",
-      description: "Hand the finished work on this session's ticket to a person for review. Call it once the work is done and checked. The branch and commit are added for you.",
+      description: `Hand the finished work on this session's ticket to a person for review. Call it once the work is done and checked. The branch and commit are added for you. ${PLACES}`,
       input: z.object({
         summary: z.string().min(1).max(20_000).describe("What was done and why, in Markdown"),
         verification: z.string().min(1).max(20_000).describe("How it was checked and with what result. Say what was not checked."),

@@ -4,6 +4,7 @@ import { stat } from "node:fs/promises";
 import { type Me, type Preferences, TEXT_LABEL, TICKET_LABEL, type Ticket, type startTicket } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
+import { localFiles } from "./files";
 import { type Base, findBase, findHandover, freeBranch, headOf } from "./git";
 import { expectSession } from "./owned";
 import { localPath } from "./projects";
@@ -62,7 +63,7 @@ async function run(input: Input, key: string, connection: Connection, paseo: Pas
   const expected = expectSession({ [TICKET_LABEL]: key, [TEXT_LABEL]: textMark(ticket) });
   const options = {
     title: `#${ticket.id} ${ticket.title}`,
-    prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree, carriedOn }),
+    prompt: firstMessage(ticket, { prefix: preferences.promptPrefix, instructions: input.instructions, worktree: input.worktree, carriedOn, paths: await localFiles(api, ticket) }),
     config,
     labels: expected.labels,
     // A create that the client sends again after a reconnect does not make a second agent.

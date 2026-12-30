@@ -1,6 +1,7 @@
 import type { Agreed, Push, Result, Ticket } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
+import { localFiles } from "./files";
 import { changes, checkoutOf, compare, isSpare, isTicketBranch, mergeInto, pushBranch, sameRepository, stateOf } from "./git";
 import { returned } from "./prompt";
 import { type Paseo, isStarted, outdated, sessionsOf } from "./sessions";
@@ -80,7 +81,7 @@ export async function carryOn(paseo: Paseo, connection: Connection, id: number):
   if (ticket.status !== "working" || ticket.assignee?.id !== me.id) return fail("not_startable");
   if (!newest) return fail("no_session");
   if (outdated(newest.labels, ticket)) return fail("outdated_session");
-  await paseo.agents.ref(newest.agentId).send(returned(ticket), { activeTurnBehavior: "queue" });
+  await paseo.agents.ref(newest.agentId).send(returned(ticket, await localFiles(api, ticket)), { activeTurnBehavior: "queue" });
   return { agentId: newest.agentId };
 }
 

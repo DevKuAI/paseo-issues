@@ -51,12 +51,14 @@ Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. F
 | `POST /projects` `{key, project}`, `POST /projects/{key}` `{seen, project}` | the project, for an admin; 409 when it is no longer as `seen` |
 | `GET /tickets?status=a,b&assignee=me&per_page=100&order=desc&cursor=` | `{data: [ticket], next_cursor}` |
 | `GET /tickets/{id}` | a ticket with its `events` |
-| `POST /tickets` `{project, type, priority, title, content, confirmation}` | the new ticket; `confirmation` is `{by, at, evidence}` or null |
+| `POST /files`, a form with `file` | `{id, name, type, size}`; the ids go with what is submitted next. 404 on a server without files |
+| `GET /files/{id}` | its bytes |
+| `POST /tickets` `{project, type, priority, title, content, confirmation, files?}` | the new ticket; `confirmation` is `{by, at, evidence}` or null |
 | `POST /tickets/{id}/confirmation` `{confirmation: {by, at, evidence, version}, title, content}` | the ticket, with the text the client agreed to |
-| `POST /tickets/{id}/status` `{status, note, public}` | the ticket |
+| `POST /tickets/{id}/status` `{status, note, public, files?}` | the ticket |
 | `POST /tickets/{id}/assignee` `{user_id, note, branch?}` | the ticket; `user_id` null gives it back, `branch` says where the work so far was pushed |
-| `POST /tickets/{id}/comments` `{body, public}` | the ticket |
+| `POST /tickets/{id}/comments` `{body, public, files?}`; the body may be empty with files | the ticket |
 
-The statuses are `triage`, `ready`, `working`, `needs_info`, `review`, `accepted` (accepted, not live yet), `done` and `rejected`. In a project with `needs_confirmation`, a `feature` without a `confirmation` cannot be made or started. A project's `category` is `client` or `own`, for sorting only. A ticket's `worked_minutes` is its time in `working` up to now.
+The statuses are `triage`, `ready`, `working`, `needs_info`, `review`, `accepted` (accepted, not live yet), `done` and `rejected`. In a project with `needs_confirmation`, a `feature` without a `confirmation` cannot be made or started. A project's `category` is `client` or `own`, for sorting only. A ticket's `files` are those it was submitted with, and each of its `events` has its own; a server may leave both out. A ticket's `worked_minutes` is its time in `working` up to now.
 
 A refusal has a 4xx status and a `message`, which the plugin shows as it is; for 401 it says that the token is not accepted. The server must refuse `working` when someone else took the ticket first.

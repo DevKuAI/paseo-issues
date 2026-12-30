@@ -8,6 +8,7 @@ import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicke
 import { type Action, actionsFor, canStart } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { ConfirmModal } from "./confirm-modal";
+import { Files, useFiles } from "./files";
 import { forget, useKept } from "./kept";
 import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble } from "./kit";
 import { answer, useWords } from "./messages";
@@ -183,6 +184,7 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
 
         <View style={styles.card}>
           <Markdown>{demote(ticket.content)}</Markdown>
+          <Files styles={styles} server={server} files={ticket.files} />
         </View>
 
         <View style={styles.section}>
@@ -190,7 +192,7 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
             {t("history")}
           </Heading>
           {[...(ticket.events ?? [])].reverse().map((event) => (
-            <EventRow key={event.id} styles={styles} event={event} />
+            <EventRow key={event.id} styles={styles} server={server} event={event} />
           ))}
         </View>
       </ScrollView>
@@ -237,7 +239,7 @@ const sentBack = (ticket: Ticket): boolean => {
   return ticket.status === "working" && last?.new === "working" && last.old !== "ready";
 };
 
-function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
+function EventRow({ styles, server, event }: { styles: Styles; server: string; event: TicketEvent }) {
   const { t, word, when } = useWords();
   const what = (): string => {
     switch (event.kind) {
@@ -258,9 +260,10 @@ function EventRow({ styles, event }: { styles: Styles; event: TicketEvent }) {
   return (
     <View style={styles.event}>
       <Text style={styles.muted}>
-        {[event.user?.name, what(), when(event.created_at), ...(event.public && event.body ? [t("visibleOutside")] : [])].filter(Boolean).join(" · ")}
+        {[event.user?.name, what(), when(event.created_at), ...(event.public && (event.body || event.files.length) ? [t("visibleOutside")] : [])].filter(Boolean).join(" · ")}
       </Text>
       {event.body ? <Markdown>{demote(event.body)}</Markdown> : null}
+      <Files styles={styles} server={server} files={event.files} />
     </View>
   );
 }
@@ -339,7 +342,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
       const target = { server: props.server, id: props.ticket.id };
       const told = isPublic || action.note === "public";
       if (!action.to) {
-        await comment({ ...target, body: note.trim(), public: told });
+        await comment({ ...target, body: note.trim(), public: told, files: files.ids });
         return null;
       }
       // The merge comes first: work that does not merge is not accepted.
@@ -349,7 +352,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
         await merge({ ...target, branch, head, base });
         setMerged(true);
       }
-      await move({ ...target, status: action.to, note: note.trim(), public: told, agentId: props.beside }).catch((error) => {
+      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside }).catch((error) => {
         throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
       });
       // The ticket has moved by now, so a session that cannot be told does not undo it.
@@ -365,8 +368,10 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
       props.onDone();
     },
   });
+  const files = useFiles(styles, props.server, draft, { locked: send.isPending });
   const submit = () => {
-    if (action.note === "optional" || note.trim()) return send.mutate();
+    // Files may be a comment by themselves; a move that needs a reason needs words.
+    if (action.note === "optional" || note.trim() || (!action.to && files.ids.length)) return send.mutate();
     setMissing(true);
     input.current?.focus();
   };
@@ -393,13 +398,14 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
           </View>
         ) : null}
         <Problem styles={styles} text={writer.error} />
+        {files.field}
         {mergeable ? <Switch styles={styles} label={t("work.merge", { base: mergeable.base })} hint={t("work.mergeHint")} value={merging} onChange={setMerging} /> : null}
         {mergeable && merging && mergeable.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: mergeable.uncommitted.length })}</Text> : null}
         {tellable ? <Switch styles={styles} label={t("work.tell")} hint={t("work.tellHint")} value={telling} onChange={setTelling} /> : null}
         {action.note === "public" || !props.ticket.from_service ? null : <Switch styles={styles} label={t("note.public")} hint={t("note.publicHint")} value={isPublic} onChange={setPublic} />}
         <Problem styles={styles} text={send.error ? problem(send.error) : null} />
         <View style={styles.row}>
-          <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t(`action.${action.name}`)} disabled={send.isPending || writer.writing} onPress={submit} />
+          <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t(`action.${action.name}`)} disabled={send.isPending || writer.writing || files.busy} onPress={submit} />
           <Button
             styles={styles}
             label={t("cancel")}

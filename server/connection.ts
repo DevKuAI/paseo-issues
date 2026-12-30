@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import type { ErrorCode } from "../shared/contracts";
 
@@ -65,10 +65,10 @@ export async function requireConnection(): Promise<Connection> {
 }
 
 /** Written apart and moved into place, readable by this user alone. */
-export async function writePrivate(file: string, text: string): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+export async function writePrivate(file: string, content: string | Uint8Array): Promise<void> {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   const draft = `${file}.${randomUUID()}`;
-  await writeFile(draft, text, { mode: 0o600 });
+  await writeFile(draft, content, { mode: 0o600 });
   await chmod(draft, 0o600);
   await rename(draft, file);
 }

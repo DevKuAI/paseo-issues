@@ -7,6 +7,7 @@ import { Text, type TextInput, View } from "react-native";
 import { type Confirmed, PRIORITIES, TYPES, createTicket, getDraft, listProjects, writeDraft } from "../shared/contracts";
 import { useConfirmation } from "./confirmation";
 import { openDraft } from "./drafts";
+import { useFiles } from "./files";
 import { forget, useKept } from "./kept";
 import { Button, Field, Options, Problem, type Styles, Switch } from "./kit";
 import { useWords } from "./messages";
@@ -112,7 +113,7 @@ function Form(props: Props & ProjectList) {
   const send = useMutation({
     mutationFn: async ({ chosen, confirmed }: { chosen: string; confirmed: Confirmed | null }) => {
       const said = withContext && context.trim() ? `**${t("create.context")}**\n\n${context.trim()}` : "";
-      const { id, contextAdded } = await make({ server, project: chosen, type, priority, title: title.trim(), content: content.trim(), confirmation: confirmed, context: said, agentId });
+      const { id, contextAdded } = await make({ server, project: chosen, type, priority, title: title.trim(), content: content.trim(), confirmation: confirmed, files: files.ids, context: said, agentId });
       return { server, id, contextAdded };
     },
     onSuccess: (made) => {
@@ -122,6 +123,7 @@ function Form(props: Props & ProjectList) {
       props.onCreated({ server: made.server, id: made.id });
     },
   });
+  const files = useFiles(styles, server, draftKey, { session: agentId ?? undefined, locked: send.isPending });
   // Checked on press, so that the button never sits dead without saying why.
   const submit = () => {
     const ready = project !== null && Boolean(title.trim() && content.trim());
@@ -162,6 +164,7 @@ function Form(props: Props & ProjectList) {
         disabled={writing}
         hint={written ? t("create.check") : undefined}
       />
+      {files.field}
       {written?.context || context ? (
         <>
           <Switch styles={styles} label={t("create.withContext")} hint={t("create.contextHint")} value={withContext} onChange={setWithContext} />
@@ -182,7 +185,7 @@ function Form(props: Props & ProjectList) {
       ) : null}
       <Problem styles={styles} text={send.error ? problem(send.error) : null} />
       <View style={styles.row}>
-        <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("create.submit")} disabled={send.isPending || writing} onPress={submit} />
+        <Button styles={styles} kind="primary" label={send.isPending ? t("sending") : t("create.submit")} disabled={send.isPending || writing || files.busy} onPress={submit} />
         {agentId && !writing ? <Button styles={styles} label={t("create.again")} onPress={() => writeNow()} /> : null}
         <Button
           styles={styles}

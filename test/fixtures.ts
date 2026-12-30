@@ -20,9 +20,10 @@ export const ticket = (change: Partial<Ticket>): Ticket => ({
   closed_at: null,
   created_at: "2026-12-29T00:00:00Z",
   updated_at: "2026-12-29T00:00:00Z",
+  files: [],
   events: [],
   ...change,
 });
 
 /** That someone started on a ticket. */
-export const started = (by: { id: number; name: string }, id = 1): TicketEvent => ({ id, kind: "status", user: by, old: "ready", new: "working", body: null, public: false, created_at: "2026-12-29T00:00:00Z" });
+export const started = (by: { id: number; name: string }, id = 1): TicketEvent => ({ id, kind: "status", user: by, old: "ready", new: "working", body: null, files: [], public: false, created_at: "2026-12-29T00:00:00Z" });

@@ -3,6 +3,7 @@ import { ticketApi } from "./server/api";
 import { waitWith } from "./server/ask";
 import { changed, onChange } from "./server/changes";
 import { type Connection, fail, normalizeUrl, readConnection, requireConnection, suggestedUrl, writeConnection } from "./server/connection";
+import { dropOldFiles, picturesOf, sendPicture } from "./server/files";
 import { askForNote, assign, prepare } from "./server/handover";
 import { link, unlink } from "./server/link";
 import { begin, poll } from "./server/login";
@@ -40,6 +41,7 @@ import {
   inScope,
   isWorkOf,
   linkSession,
+  listPictures,
   listChoices,
   listProjects,
   listTickets,
@@ -51,10 +53,13 @@ import {
   getReply,
   prepareHandover,
   pushWork,
+  readFile,
   readSetup,
   saveConnection,
   startTicket,
   unlinkSession,
+  uploadFile,
+  uploadPicture,
   watchTickets,
   writeDraft,
   writeHandover,
@@ -69,6 +74,7 @@ export default function contribute(server: PluginServerContext) {
   };
   const watcher = watch(server);
   waitWith(server.paseo);
+  void dropOldFiles();
   /** The connection, if it is still the one the app took the ticket from: #12 is another ticket elsewhere. */
   const sameServer = async (url: string) => {
     const connection = await requireConnection();
@@ -134,15 +140,19 @@ export default function contribute(server: PluginServerContext) {
     ]);
     return { ticket, me, localPath: localPath(url, ticket.project, projectPaths, projects), sessions };
   });
-  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic, agentId }, { paseo }) => {
-    await ticketApi(await sameServer(url)).move(id, status, note, isPublic);
+  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic, files, agentId }, { paseo }) => {
+    await ticketApi(await sameServer(url)).move(id, status, note, isPublic, files);
     if (agentId && status === "review") await submittedBy(paseo, url, id, agentId);
     return {};
   });
-  server.handle(commentTicket, async ({ server: url, id, body, public: isPublic }) => {
-    await ticketApi(await sameServer(url)).comment(id, body, isPublic);
+  server.handle(commentTicket, async ({ server: url, id, body, public: isPublic, files }) => {
+    await ticketApi(await sameServer(url)).comment(id, body, isPublic, files);
     return {};
   });
+  server.handle(uploadFile, async ({ server: url, name, data }) => ticketApi(await sameServer(url)).upload(name, Buffer.from(data, "base64")));
+  server.handle(readFile, async ({ server: url, id }) => ({ data: (await ticketApi(await sameServer(url)).file(id)).toString("base64") }));
+  server.handle(listPictures, async ({ agentId }, { paseo }) => ({ pictures: (await picturesOf(paseo, agentId)).map(({ id, size }) => ({ id, size })) }));
+  server.handle(uploadPicture, async ({ server: url, agentId, id }, { paseo }) => sendPicture(paseo, await sameServer(url), agentId, id));
 
   /** A ticket with the project's folder on this host, for what is done there: none when the work is someone else's, on their computer. */
   const local = async ({ server: url, id }: { server: string; id: number }, paseo: Paseo) => {

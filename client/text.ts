@@ -19,6 +19,8 @@ export function shortTime(iso: string, locale: string, now = new Date()): string
   return new Intl.DateTimeFormat(locale, { ...year, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 }
 
+export const fileSize = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
 const two = (value: number) => String(value).padStart(2, "0");
 /** A time as the user types it, "2026-01-31 09:30", in the device's time zone. */
 export const writeTime = (date: Date): string => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;

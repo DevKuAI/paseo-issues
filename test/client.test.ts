@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { actionsFor, canStart } from "../client/actions";
-import { give, openDraft } from "../client/drafts";
+import { type Attached, attachedOf, give, openDraft } from "../client/drafts";
 import { forget, keep, peek, take } from "../client/kept";
 import { answer } from "../client/messages";
 import { demote, readTime, shortTime, writeTime } from "../client/text";
@@ -71,6 +71,15 @@ test("a text given with /ticket opens in its own form, and no draft is lost to i
   expect([peek(`${beside}title`), peek(`${beside}content`), peek(`${beside}path`)]).toEqual(["First", "more", "/shop"]);
   expect(openDraft(b, { given: first })).toBe(beside); // the same form again
   expect(peek(`${openDraft(b, {})}title`)).toBe("Begun on B");
+
+  // Files alone are a draft too.
+  const attached: Attached = { owner: "https://c.example.com#1", files: [{ id: 1, name: "a.png", type: "image/png", size: 1 }], pictured: true };
+  keep(`${openDraft("https://c.example.com", {})}files`, attached);
+  openDraft("https://c.example.com", { given: give("Third", null) });
+  expect(peek(`${openDraft("https://c.example.com", {})}files`)).toEqual(attached);
+  // They are one account's: another one, on the same server too, does not see them.
+  expect(attachedOf(attached, "https://c.example.com#1")).toBe(attached);
+  expect(attachedOf(attached, "https://c.example.com#2")).toEqual({ owner: "https://c.example.com#2", files: [], pictured: false });
 
   // With none begun it is the user's own: closed by mistake, the next form still has it.
   expect(openDraft(a, { given: second })).toBe(openDraft(a, {}));

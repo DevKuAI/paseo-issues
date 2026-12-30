@@ -12,7 +12,7 @@ export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "old_paseo", "no_session", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "no_files", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "old_paseo", "no_session", "no_picture", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
@@ -48,6 +48,18 @@ export const project = z.object({
 });
 export type Project = z.infer<typeof project>;
 
+/** How many files go with one ticket, comment or move, and how big each may be: the server's limits. */
+export const MAX_FILES = 5;
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** A file that came with a ticket. Its name and its content are someone else's words. */
+export const file = z.object({ id: z.number(), name: z.string(), type: z.string(), size: z.number() });
+export type TicketFile = z.infer<typeof file>;
+/** A server from before there were files says nothing of them. */
+const files = z.array(file).default([]);
+/** Uploads that go with what is sent. */
+const fileIds = z.array(z.number()).max(MAX_FILES).default([]);
+
 const event = z.object({
   id: z.number(),
   kind: z.string(),
@@ -55,6 +67,7 @@ const event = z.object({
   old: z.string().nullable(),
   new: z.string().nullable(),
   body: z.string().nullable(),
+  files,
   public: z.boolean(),
   created_at: z.string(),
 });
@@ -85,6 +98,8 @@ export const ticket = z.object({
   closed_at: z.string().nullable().default(null),
   created_at: z.string(),
   updated_at: z.string(),
+  /** Those it was submitted with; what came later is in the events. */
+  files,
   events: z.array(event).optional(),
 });
 export type Ticket = z.infer<typeof ticket>;
@@ -251,6 +266,7 @@ export const createTicket = defineRpc({
     confirmation: confirmed.nullable(),
     /** What a session knows beyond the content, for whoever carries on: an internal comment, since the content is what a client may have agreed to. */
     context: z.string().max(50_000),
+    files: fileIds,
     /** The session the text came from, whose draft is then done with. */
     agentId: z.string().nullable(),
   }),
@@ -276,15 +292,26 @@ export const getTicket = defineRpc({
 
 export const moveTicket = defineRpc({
   name: "tickets.move",
-  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), /** The session it is done from. */ agentId: z.string().optional() }),
+  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), files: fileIds, /** The session it is done from. */ agentId: z.string().optional() }),
   output: z.object({}),
 });
 
 export const commentTicket = defineRpc({
   name: "tickets.comment",
-  input: which.extend({ body: z.string().min(1), public: z.boolean() }),
+  /** Without a text there are files. */
+  input: which.extend({ body: z.string(), public: z.boolean(), files: fileIds }),
   output: z.object({}),
 });
+
+/** Bytes travel as base64: an image is shown from it on every platform. */
+const bytes = z.string();
+/** Sends a file to the ticket server, for the user alone until something is submitted with it. */
+export const uploadFile = defineRpc({ name: "files.upload", input: z.object({ server: z.string(), name: z.string().min(1), data: bytes.max(Math.ceil(MAX_FILE_BYTES / 3) * 4) }), output: file });
+export const readFile = defineRpc({ name: "files.read", input: which, output: z.object({ data: bytes }) });
+
+/** The pictures that the user sent to a session, the last first, and one of them to the ticket server. */
+export const listPictures = defineRpc({ name: "files.pictures", input: z.object({ agentId: z.string() }), output: z.object({ pictures: z.array(z.object({ id: z.string(), size: z.number() })) }) });
+export const uploadPicture = defineRpc({ name: "files.picture", input: z.object({ server: z.string(), agentId: z.string(), id: z.string() }), output: file });
 
 const choice = z.object({ id: z.string(), label: z.string(), notes: z.string().nullable() });
 export type Choice = z.infer<typeof choice>;

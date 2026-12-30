@@ -11,7 +11,7 @@ const me = { id: 7, name: "Ann", role: "member" };
 const ben = { id: 8, name: "Ben" };
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 29, 0, minute)).toISOString();
 const step = (minute: number, by: { id: number; name: string }, kind = "assigned", body: string | null = null): TicketEvent =>
-  ({ id: minute, kind, user: by, old: null, new: null, body, public: false, created_at: at(minute) });
+  ({ id: minute, kind, user: by, old: null, new: null, body, files: [], public: false, created_at: at(minute) });
 const mine = (id: number, ...events: TicketEvent[]): Ticket => ticket({ id, assignee: me, events, updated_at: events.at(-1)?.created_at });
 
 /** One look at these tickets; says which news went out, as "id:event". */

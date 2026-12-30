@@ -86,9 +86,9 @@
     "label": "Note",
     "required": "Write a note first.",
     "public": "Visible to the reporter",
-    "alwaysPublic": "The reporter will see this.",
+    "alwaysPublic": "The reporter will see this text and its attachments.",
     "comment": "Comment",
-    "publicHint": "The system that submitted the ticket gets this text.",
+    "publicHint": "The system that submitted the ticket gets this text and its attachments.",
     "optional": "Note (optional)"
   },
   "cancel": "Cancel",
@@ -148,6 +148,7 @@
     "service_token": "This token belongs to a connected system. Use your own.",
     "token_needed": "Enter a token for this server.",
     "too_old": "This ticket server is too old for this. Update it; to sign in, you can enter a token by hand.",
+    "no_files": "This version of the ticket server does not take attachments yet. Update the server first.",
     "login_expired": "The code has run out. Start again.",
     "not_a_plan": "The session did not give a plan that can be used. Open it to see why, or say more exactly what you want.",
     "unreachable": "The ticket server cannot be reached. Check your network and the server address in the plugin's settings, then try again.",
@@ -163,6 +164,7 @@
     "old_paseo": "To link a ticket, Paseo 0.23 or later is needed. Update it first.",
     "already_linked": "This session has a ticket already. Unlink that first.",
     "no_session": "There is no session for this ticket on this host. Refresh, or start one.",
+    "no_picture": "That picture is no longer in the session. Choose the file instead.",
     "outdated_session": "The client has agreed to another text since that session was started. Start another session.",
     "agent_busy": "The session is still running. Wait until it is done.",
     "work_changed": "The work on this host has changed since. Look at it again, then repeat the step.",
@@ -422,5 +424,22 @@
   "welcome": {
     "title": "Connect your ticket server",
     "text": "Then you can see and assign tickets here, have an agent work on them and review the result."
+  },
+  "files": {
+    "label": "Attachments",
+    "pick": "Choose files",
+    "sending": "Uploading…",
+    "remove": "Remove",
+    "open": "View",
+    "save": "Download",
+    "hint": "You can also paste a screenshot or drop files here. At most {{max}}, up to {{size}} MB each.",
+    "fromSession_one": "Add the picture from the session",
+    "fromSession_other": "Add {{count}} pictures from the session",
+    "wait": "Files are still being uploaded. Add more once that is done.",
+    "someOfSession": "The session has {{total}} pictures. The last {{max}} fit in one ticket: add the others with a comment.",
+    "noPictures": "The pictures of the session could not be read. Try again, or create the ticket without them.",
+    "tooMany": "At most {{max}} files at a time: the rest were not added.",
+    "tooBig": "\"{{name}}\" is larger than {{max}} MB.",
+    "onComputer": "Files other than pictures can be downloaded on a computer."
   }
 }

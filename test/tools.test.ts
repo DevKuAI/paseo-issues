@@ -95,3 +95,8 @@ test("after connecting to another server the session's ticket is out of reach", 
   connected = "https://other.example.com";
   await expect(call("ticket_comment", { body: "x" })).rejects.toThrow("no longer connected");
 });
+
+test("what an agent writes into a ticket leaves the folders of this computer out", async () => {
+  const { ticketTools } = await import("../server/tools");
+  for (const { name, description } of ticketTools(`${url}#12`)) if (name !== "ticket_read") expect(description).toContain("from its root");
+});

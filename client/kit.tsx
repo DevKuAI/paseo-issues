@@ -41,6 +41,10 @@ export function useStyles(theme: Theme, compact: boolean) {
       card: { borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 12, gap: 8 },
       option: { borderWidth: 1, borderColor: c.border, borderRadius: 8, padding: 10, gap: 2 },
       optionActive: { borderColor: c.foreground, backgroundColor: c.surface2 },
+      attachments: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+      attachment: { width: 120, gap: 2 },
+      preview: { height: 88, borderWidth: 1, borderColor: c.border, borderRadius: 8, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: c.surface1 },
+      picture: { width: "100%", height: "100%" },
       event: { gap: 4, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.border },
 
       // The table is drawn row by row in a virtualized list: sides on each row, a cap on the first and the last.
