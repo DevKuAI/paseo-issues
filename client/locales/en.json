@@ -69,6 +69,7 @@
     "save": "Save"
   },
   "action": {
+    "end": "End the ticket",
     "take": "Mark ready and start an agent",
     "byHand": "Work on it myself",
     "start": "Start with an agent",
@@ -97,6 +98,8 @@
     "publicHint": "The system that submitted the ticket gets this text and its attachments.",
     "optional": "Note (optional)"
   },
+  "withdrawn": "{{name}} withdrew this ticket on {{time}}.",
+  "withdrawnChoose": "Decide whether to finish the work, or choose \"End the ticket\".",
   "outcome": {
     "label": "For the reporter",
     "hint": "Sent to the reporter once the ticket is done. Say what works now and how to use it, in under 200 characters.",
@@ -384,6 +387,9 @@
     "record": "Record the client's agreement",
     "again": "Change what was agreed",
     "short": "Not agreed",
+    "waitsForSystem": "This is a new feature. {{name}} has the client agree to it first.",
+    "askSystem": "Choose \"Ask for info\" to say so.",
+    "bySystem": "{{name}} updates what was agreed.",
     "waits": "This is a new feature. It can be started once the client has agreed to it.",
     "needed": "New features of this project need the client's agreement first. Say who agreed to the text above, and when.",
     "done": "Agreed by {{name}} · {{time}} · version {{version}}",

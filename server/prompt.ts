@@ -44,6 +44,7 @@ export function describe(ticket: Ticket, paths = nowhere): string {
   return [
     `Ticket #${ticket.id} · project ${tame(ticket.project.name)} (${ticket.project.key}) · type ${ticket.type} · priority ${ticket.priority} · status ${ticket.status}`,
     ...(ticket.confirmation ? [`The client agreed to the title and content below, as version ${ticket.confirmation.version}.`] : []),
+    ...(ticket.withdrawn_at ? ["The system that submitted this ticket has withdrawn it. Unless the person you work for wants it all the same, do not work on it."] : []),
     inside("ticket_title", ticket.title),
     inside("ticket_content", ticket.content),
     ...(ticket.files.length ? [inside("ticket_files", listed(ticket.files, paths))] : []),

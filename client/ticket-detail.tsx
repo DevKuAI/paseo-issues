@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
 import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, dropReply, getReply, getTicket, getWork, isWorkOf, lastRead, mergeWork, moveTicket, reports, takeTicket, unconfirmed, writeReply } from "../shared/contracts";
-import { type Action, actionsFor, canStart, canTake } from "./actions";
+import { type Action, actionsFor, canStart, canTake, readFirst } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { ConfirmModal } from "./confirm-modal";
 import { Files, useFiles } from "./files";
@@ -159,13 +159,25 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
           <View style={styles.row}>
             <Text style={styles.muted}>{t("confirm.done", { name: confirmation.by, time: when(confirmation.at), version: confirmation.version })}</Text>
             {confirmation.evidence && /^https?:\/\/\S+$/u.test(confirmation.evidence) ? <ExternalLink href={confirmation.evidence}>{t("confirm.open")}</ExternalLink> : confirmation.evidence ? <Text style={styles.muted}>{confirmation.evidence}</Text> : null}
+            {ticket.from_service ? <Text style={styles.muted}>{t("confirm.bySystem", { name: ticket.creator?.name ?? "" })}</Text> : null}
           </View>
         ) : null}
-        {waits ? <Text style={styles.warning}>{t("confirm.waits")}</Text> : null}
+        {waits ? (
+          <Text style={styles.warning}>
+            {t(ticket.from_service ? "confirm.waitsForSystem" : "confirm.waits", { name: ticket.creator?.name ?? "" })}
+            {ticket.from_service && actions.some(({ name }) => name === "needs_info") ? ` ${t("confirm.askSystem")}` : ""}
+          </Text>
+        ) : null}
+        {ticket.withdrawn_at && ticket.status !== "rejected" ? (
+          <Text style={styles.warning}>
+            {t("withdrawn", { name: ticket.creator?.name ?? "", time: when(ticket.withdrawn_at) })}
+            {actions.some(({ name }) => name === "end") ? ` ${t("withdrawnChoose")}` : ""}
+          </Text>
+        ) : null}
         {ticket.branch ? <Text style={styles.muted}>{t("workBranch", { branch: ticket.branch })}</Text> : null}
         {trouble ? <Text style={styles.danger}>{problem(trouble)}</Text> : null}
         <View style={styles.row}>
-          {waits ? <Button styles={styles} kind="primary" label={t("confirm.record")} onPress={() => setConfirming(true)} /> : null}
+          {waits && !ticket.from_service ? <Button styles={styles} kind="primary" label={t("confirm.record")} onPress={() => setConfirming(true)} /> : null}
           {canTell ? <Button styles={styles} kind="primary" label={t("action.carryOn")} disabled={carryOn.isPending} onPress={() => carryOn.mutate()} /> : null}
           {startable ? <Button styles={styles} kind={again || !leads ? undefined : "primary"} label={t(takeable ? "action.take" : again ? "action.startAgain" : "action.start")} disabled={!localPath} onPress={begin} /> : null}
           {startable && ticket.status === "ready" ? <Button styles={styles} label={t("action.byHand")} disabled={byHand.isPending} onPress={() => byHand.mutate()} /> : null}
@@ -181,7 +193,7 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
           ))}
           {/* These leave the ticket's status alone, so they are quieter than what moves it. */}
           {comment ? <IconButton styles={styles} showLabel icon="MessageSquarePlus" label={t("action.comment")} onPress={() => setActing(comment)} /> : null}
-          {confirmation && !["done", "rejected"].includes(ticket.status) ? <IconButton styles={styles} showLabel icon="FileCheck" label={t("confirm.again")} onPress={() => setConfirming(true)} /> : null}
+          {confirmation && !ticket.from_service && !["done", "rejected"].includes(ticket.status) ? <IconButton styles={styles} showLabel icon="FileCheck" label={t("confirm.again")} onPress={() => setConfirming(true)} /> : null}
           <IconButton styles={styles} showLabel icon="Tag" label={t("sort.title")} onPress={() => setSorting(true)} />
           <IconButton styles={styles} showLabel icon="UserPlus" label={t("action.assign")} onPress={() => setAssigning(true)} />
         </View>
@@ -395,10 +407,10 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
       const { branch, head, base } = mergeable ?? { branch: "", head: "", base: "" };
       const merges = mergeable !== null && merging;
       if (merges) {
-        await merge({ ...target, branch, head, base });
+        await merge({ ...target, branch, head, base, seen });
         setMerged(true);
       }
-      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside, ...(action.to === "ready" || (outside && action.name !== "submit") ? { seen } : {}), ...(outside ? { outcome: outcome.trim() } : {}) }).catch((error) => {
+      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside, ...(readFirst(action) ? { seen } : {}), ...(outside ? { outcome: outcome.trim() } : {}) }).catch((error) => {
         throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
       });
       // The ticket has moved by now, so a session that cannot be told does not undo it.

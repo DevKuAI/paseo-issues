@@ -36,6 +36,7 @@ export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
     if (ticket.assignee?.id !== me.id || ticket.status !== "working") {
       throw new Error(`Ticket #${id} is no longer being worked on by this user (status ${ticket.status}). Stop working on it and tell the user.`);
     }
+    if (ticket.withdrawn_at) throw new Error(`The system that submitted ticket #${id} has withdrawn it. Stop working on it and tell the user, who decides whether it is ended.`);
     // The same user may have started another session on the new text; what this one made is not that.
     if (outdated(labels, ticket)) {
       throw new Error(`The client has agreed to another text for ticket #${id} since this session was started. Stop working on it and tell the user, who starts a new session for the new text.`);

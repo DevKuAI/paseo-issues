@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { actionsFor, canStart, canTake } from "../client/actions";
+import { actionsFor, canStart, canTake, readFirst } from "../client/actions";
 import { type Attached, attachedOf, give, openDraft } from "../client/drafts";
 import { forget, keep, peek, take } from "../client/kept";
 import { answer } from "../client/messages";
@@ -23,8 +23,8 @@ test("both languages have every text, with the same blanks", () => {
 });
 
 test("whoever sees a ticket may do all its status allows", () => {
-  expect(actionsFor({ status: "review" }).map(({ name }) => name)).toEqual(["approve", "return", "close", "comment"]);
-  expect(actionsFor({ status: "invented" }).map(({ name }) => name)).toEqual(["comment"]);
+  expect(actionsFor({ status: "review", withdrawn_at: null }).map(({ name }) => name)).toEqual(["approve", "return", "close", "comment"]);
+  expect(actionsFor({ status: "invented", withdrawn_at: null }).map(({ name }) => name)).toEqual(["comment"]);
 });
 
 test("tickets are the user's, free to take, or someone else's, and only the first two can be started", () => {
@@ -151,4 +151,12 @@ test("what the user made of a text is for that text, and goes with its ticket al
   const kept = { 1: { on: false }, 12: { text: "mine", of: "first" } };
   expect([textOf(kept[12], "first"), textOf(kept[12], "second"), textOf(kept[1], "first"), textOf(undefined, "x")]).toEqual(["mine", "second", "first", "x"]);
   expect(without(kept, [{ id: 1 }])).toEqual({ 12: kept[12] });
+});
+
+test("work on a ticket that was withdrawn can be ended, and only that", () => {
+  const ends = (status: string, withdrawn_at: string | null) => actionsFor({ status, withdrawn_at }).some(({ name }) => name === "end");
+  expect(["working", "review", "accepted", "ready", "done", "rejected"].map((status) => ends(status, "2026-12-31T00:00:00Z"))).toEqual([true, true, true, false, false, false]);
+  expect(ends("working", null)).toBe(false);
+  const held = (status: string) => actionsFor({ status, withdrawn_at: "2026-12-31T00:00:00Z" }).filter(readFirst).map(({ name }) => name);
+  expect([held("working"), held("review"), held("accepted"), held("done")]).toEqual([["release", "end"], ["approve", "close", "end"], ["done", "end"], ["reopen"]]);
 });

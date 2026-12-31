@@ -116,3 +116,9 @@ test("a ticket of another system is not handed in without words for its reporter
     expect(sent?.body).not.toHaveProperty("outcome");
   }
 });
+
+test("a ticket that its system withdrew is not handed in", async () => {
+  stored = { ...stored, withdrawn_at: "2026-12-31T00:00:00Z" };
+  await expect(call("ticket_submit", { summary: "x", verification: "y", for_reporter: "z" })).rejects.toThrow("has withdrawn it");
+  expect(await call("ticket_read", {})).toEqual([]);
+});

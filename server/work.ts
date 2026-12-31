@@ -4,6 +4,7 @@ import { type Connection, fail } from "./connection";
 import { localFiles } from "./files";
 import { changes, checkoutOf, compare, isSpare, isTicketBranch, mergeInto, pushBranch, sameRepository, stateOf } from "./git";
 import { returned } from "./prompt";
+import { checkRead } from "./start";
 import { type Paseo, isStarted, outdated, sessionsOf } from "./sessions";
 
 /** Checks that a project runs before each push may take minutes. */
@@ -39,10 +40,11 @@ async function seen(paseo: Paseo, connection: Connection, ticket: Ticket, folder
 }
 
 /** Merges a ticket's work into the project's branch in the project's folder. Nothing leaves this host. */
-export async function merge(paseo: Paseo, connection: Connection, ticket: Ticket, folder: string | null, agreed: Agreed): Promise<void> {
+export async function merge(paseo: Paseo, connection: Connection, ticket: Ticket, folder: string | null, agreed: Agreed & { seen?: number }): Promise<void> {
   // Asked before anything changes here: the server would refuse to accept it only afterwards. What was accepted
   // elsewhere, by a colleague or in the panel, is still to be merged here.
   if (ticket.status !== "review" && ticket.status !== "accepted") return fail("not_in_review");
+  if (agreed.seen !== undefined) checkRead(ticket, agreed.seen);
   const work = await seen(paseo, connection, ticket, folder, agreed);
   if (!work.result.merged) await mergeInto(work.folder, agreed.base, agreed.head, agreed.branch);
 }

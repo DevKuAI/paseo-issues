@@ -97,6 +97,8 @@ export const ticket = z.object({
   /** Minutes in work up to now, null before anyone started. */
   worked_minutes: z.number().nullable().default(null),
   closed_at: z.string().nullable().default(null),
+  /** When the system that submitted it did without it: work under way goes on until a person ends it. */
+  withdrawn_at: z.string().nullable().default(null),
   created_at: z.string(),
   updated_at: z.string(),
   /** Those it was submitted with; what came later is in the events. */
@@ -248,7 +250,7 @@ export const getWork = defineRpc({ name: "work.get", input: which, output: z.obj
 const agreed = which.extend({ branch: z.string(), head: z.string(), base: z.string() });
 export type Agreed = Pick<z.infer<typeof agreed>, "branch" | "head" | "base">;
 
-export const mergeWork = defineRpc({ name: "work.merge", input: agreed, output: z.object({}) });
+export const mergeWork = defineRpc({ name: "work.merge", input: agreed.extend({ /** What the user had read of the ticket, when the merge goes with accepting it. */ seen: z.number().optional() }), output: z.object({}) });
 export const pushWork = defineRpc({ name: "work.push", input: agreed.extend({ baseHead: z.string() }), output: z.object({}) });
 export const archiveWork = defineRpc({ name: "work.archive", input: agreed, output: z.object({}) });
 

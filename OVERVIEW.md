@@ -25,7 +25,7 @@ Ticket projects are matched to the projects on your host by their Git address, w
 | To release | Accepted, not live yet | Mark as live, Send back |
 | Done, Rejected | Ended | Reopen |
 
-A ticket that is assigned to a colleague during work waits until they start it. When the client agrees to something else, work stops as well: the ticket waits to be started again, or for triage if another system sent it in.
+A ticket that is assigned to a colleague during work waits until they start it. When the client agrees to something else, work stops as well: the ticket waits to be started again, or for triage if another system sent it in. A system may also withdraw its ticket: one that nobody began on is over; otherwise it says so, the agent can no longer submit, and whoever has it finishes the work or chooses "End the ticket".
 
 The reporter reads the reasons for asking and for rejecting, and what you mark as visible to them. Other notes stay within the team.
 
@@ -38,7 +38,7 @@ The reporter reads the reasons for asking and for rejecting, and what you mark a
 - Mark a ticket ready, ask for information, reject it, comment, accept a result or send it back. When you send it back, your reason can go straight to its session, which then makes the changes.
 - Review the commits and changed files of the ticket's branch, and merge them into the project's default branch when you accept, or later when a ticket was accepted without it. The merge stays on this machine. When both branches have new commits, the merge commit is made without your local commit hooks; your push hooks run as usual. With a conflict, or with uncommitted changes in the project folder, nothing is touched.
 - After a merge, push the default branch and archive the ticket's worktree, each once you confirm. The push sends every commit of that branch that origin does not have, and the dialog says how many.
-- Where a project asks for it, a new feature waits until the client has agreed to it: record who agreed, when, and where that can be checked. An agent is told to build that and no more. When the client agrees to something else, record the new text; work under way stops, and a session started on the old text can no longer hand it in.
+- Where a project asks for it, a new feature waits until the client has agreed to it: record who agreed, when, and where that can be checked. An agent is told to build that and no more. For a ticket of another system, that system does so, not you. When the client agrees to something else, record the new text; work under way stops, and a session started on the old text can no longer hand it in.
 - Mark an accepted ticket as live once it is released.
 - See how long a ticket was in work, and how long it took from report to close.
 - Start an agent with one of your agent profiles or models, in a new worktree or in the project folder. A worktree starts from the newest state of the project's default branch, including commits you have not pushed, or for a ticket that was handed over with work from the branch your colleague pushed. Starting takes the ticket, so two people do not work on the same one.

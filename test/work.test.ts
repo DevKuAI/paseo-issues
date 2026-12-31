@@ -114,6 +114,7 @@ test("a merge that cannot be is refused, and leaves the folder as it was", async
   await expect(merge(daemon(), connection, stored, folder, { ...work, head: "0".repeat(40) })).rejects.toThrow("work_changed");
   // The project's default branch was another one when the user agreed.
   await expect(merge(daemon(), connection, stored, folder, { ...work, base: "release" })).rejects.toThrow("work_changed");
+  await expect(merge(daemon(), connection, stored, folder, { ...work, seen: -1 })).rejects.toThrow("changed_since");
 
   writeFileSync(join(folder, "a.txt"), "mine, not committed\n");
   await expect(mergeSeen()).rejects.toThrow("base_dirty");
