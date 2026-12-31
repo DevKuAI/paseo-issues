@@ -25,7 +25,7 @@ export function AssignModal(props: { styles: Styles; server: string; ticket: Tic
     retry: false,
   });
   const [to, setTo] = useState("");
-  const draftKey = `assign:${server}#${ticket.id}`;
+  const draftKey = `assign:${server}#${ticket.id}:`;
   const [note, setNote] = useKept(draftKey, "");
   const [withWork, setWithWork] = useState(true);
   const [missing, setMissing] = useState(false);

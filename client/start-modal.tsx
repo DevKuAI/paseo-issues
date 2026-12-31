@@ -3,7 +3,7 @@ import { Modal } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { type Ticket, preferences, startTicket } from "../shared/contracts";
+import { type Ticket, lastRead, preferences, startTicket } from "../shared/contracts";
 import { useChoice } from "./choice";
 import { forget, useKept } from "./kept";
 import { Button, Field, Options, Problem, type Styles, Switch } from "./kit";
@@ -18,17 +18,20 @@ export function StartModal(props: { styles: Styles; server: string; ticket: Tick
   const { choice } = picker;
   const [worktreePicked, setWorktree] = useState<boolean | null>(null);
   const [continueWork, setContinue] = useState(true);
-  const draft = `start:${props.server}#${ticket.id}`;
+  const draft = `start:${props.server}#${ticket.id}:`;
   const [instructions, setInstructions] = useKept(draft, "");
   // The same for every try from this dialog: when only the answer got lost, trying again finds the session.
   const [requestId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+  // The ticket goes on being read behind this dialog: the user has seen it as it was when they opened it.
+  const [read] = useState(() => (ticket.status === "triage" ? lastRead(ticket) : null));
 
   const worktree = worktreePicked ?? saved?.startInWorktree ?? true;
   const run = useRpc(startTicket);
   const start = useMutation({
     mutationFn: async () => {
       if (!choice) throw new Error("no_model");
-      return run({ server: props.server, id: ticket.id, requestId, choiceId: choice.id, worktree, continueWork, instructions });
+      return run({ server: props.server, id: ticket.id, requestId, choiceId: choice.id, worktree, continueWork, instructions, read });
     },
     onSuccess: ({ agentId }) => {
       picker.remember();

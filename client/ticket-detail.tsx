@@ -4,8 +4,8 @@ import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, useToast } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
-import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, dropReply, getReply, getTicket, getWork, isWorkOf, mergeWork, moveTicket, unconfirmed, writeReply } from "../shared/contracts";
-import { type Action, actionsFor, canStart } from "./actions";
+import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, dropReply, getReply, getTicket, getWork, isWorkOf, lastRead, mergeWork, moveTicket, takeTicket, unconfirmed, writeReply } from "../shared/contracts";
+import { type Action, actionsFor, canStart, canTake } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { ConfirmModal } from "./confirm-modal";
 import { Files, useFiles } from "./files";
@@ -13,6 +13,7 @@ import { forget, useKept } from "./kept";
 import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble, Waiting } from "./kit";
 import { answer, useWords } from "./messages";
 import { useSession } from "./session";
+import { SortModal } from "./sort-modal";
 import { StartModal } from "./start-modal";
 import { demote } from "./text";
 import { WorkSection } from "./work-section";
@@ -39,6 +40,14 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
   const work = withWork ? (found.data?.work ?? null) : null;
   const tell = useRpc(carryOnTicket);
   const carryOn = useMutation({ mutationFn: () => tell({ server, id }), onSuccess: () => toast.show(t("work.told"), { variant: "success" }) });
+  const take = useRpc(takeTicket);
+  const byHand = useMutation({
+    mutationFn: () => take({ server, id }),
+    onSuccess: () => {
+      toast.show(t("done.moved", { id, status: word("status", "working") }), { variant: "success" });
+      changed();
+    },
+  });
   const [acting, setActing] = useState<Action | null>(null);
   const [starting, setStarting] = useState(props.params.start === "1");
   /** Whether that dialog came with the page, with nothing behind it that had the focus. */
@@ -47,6 +56,11 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
   const [chat, setChat] = useState<{ agentId: string; title: string } | null>(null);
   const [assigning, setAssigning] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [sorting, setSorting] = useState(false);
+  const begin = () => {
+    setStartFirst(false);
+    setStarting(true);
+  };
   /** Only for a refresh the user asked for: those by themselves must not make the button flicker. */
   const [refreshing, setRefreshing] = useState(false);
   const refresh = () => {
@@ -57,8 +71,18 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
     setActing(null);
     setAssigning(false);
     setConfirming(false);
+    setSorting(false);
     void queries.invalidateQueries({ queryKey: QUERY_KEY });
   };
+
+  const shown = query.data?.value;
+  const ready = Boolean(shown && canStart(shown.ticket, shown.me) && !unconfirmed(shown.ticket));
+  // A dialog that came with the page is only for a ticket that can be started as it is, and does not come up later.
+  useEffect(() => {
+    if (!shown || !startFirst || ready) return;
+    setStarting(false);
+    setStartFirst(false);
+  }, [shown, startFirst, ready]);
 
   const back = (
     <View style={styles.pageBar}>
@@ -103,7 +127,10 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
   const actions = actionsFor(ticket);
   const moves = actions.filter(({ to, name }) => to && !(waits && name === "accept"));
   const comment = actions.find(({ to }) => !to);
-  const startable = canStart(ticket, me) && !waits;
+  const takeable = canTake(ticket, me) && !waits;
+  const startable = ready || takeable;
+  // Whoever asked the reporter goes on with the answer; what nobody has yet is sorted out first.
+  const leads = startable && (!takeable || ticket.assignee?.id === me.id);
   const { confirmation } = ticket;
   const minutes = ticket.closed_at ? (Date.parse(ticket.closed_at) - Date.parse(ticket.created_at)) / 60_000 : null;
   const times = [ticket.worked_minutes === null ? null : t("times.worked", { time: time(ticket.worked_minutes) }), minutes === null ? null : t("times.total", { time: time(minutes) })];
@@ -139,23 +166,25 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
         <View style={styles.row}>
           {waits ? <Button styles={styles} kind="primary" label={t("confirm.record")} onPress={() => setConfirming(true)} /> : null}
           {canTell ? <Button styles={styles} kind="primary" label={t("action.carryOn")} disabled={carryOn.isPending} onPress={() => carryOn.mutate()} /> : null}
-          {startable ? <Button styles={styles} kind={again ? undefined : "primary"} label={t(again ? "action.startAgain" : "action.start")} disabled={!localPath} onPress={() => setStarting(true)} /> : null}
+          {startable ? <Button styles={styles} kind={again || !leads ? undefined : "primary"} label={t(takeable ? "action.take" : again ? "action.startAgain" : "action.start")} disabled={!localPath} onPress={begin} /> : null}
+          {startable && ticket.status === "ready" ? <Button styles={styles} label={t("action.byHand")} disabled={byHand.isPending} onPress={() => byHand.mutate()} /> : null}
           {moves.map((action) => (
             <Button
               key={action.name}
               styles={styles}
               label={t(`action.${action.name}`)}
               disabled={action.merges && withWork && found.isPending}
-              kind={action.name === "reject" ? "danger" : action.main && !startable && !waits ? "primary" : undefined}
+              kind={action.name === "reject" ? "danger" : action.main && !leads && !waits ? "primary" : undefined}
               onPress={() => setActing(action)}
             />
           ))}
           {/* These leave the ticket's status alone, so they are quieter than what moves it. */}
           {comment ? <IconButton styles={styles} showLabel icon="MessageSquarePlus" label={t("action.comment")} onPress={() => setActing(comment)} /> : null}
           {confirmation && !["done", "rejected"].includes(ticket.status) ? <IconButton styles={styles} showLabel icon="FileCheck" label={t("confirm.again")} onPress={() => setConfirming(true)} /> : null}
+          <IconButton styles={styles} showLabel icon="Tag" label={t("sort.title")} onPress={() => setSorting(true)} />
           <IconButton styles={styles} showLabel icon="UserPlus" label={t("action.assign")} onPress={() => setAssigning(true)} />
         </View>
-        <Problem styles={styles} text={carryOn.error ? problem(carryOn.error) : null} />
+        <Problem styles={styles} text={carryOn.error ? problem(carryOn.error) : byHand.error ? problem(byHand.error) : null} />
         {startable && !localPath ? (
           <View style={styles.row}>
             <Text style={styles.muted}>{t("startDisabled", { project: ticket.project.name })}</Text>
@@ -212,8 +241,9 @@ export function TicketDetail(props: Pick<PluginScreenProps, "params" | "navigati
         />
       ) : null}
       {confirming ? <ConfirmModal styles={styles} server={server} ticket={ticket} onClose={() => setConfirming(false)} onDone={changed} /> : null}
+      {sorting ? <SortModal styles={styles} server={server} ticket={ticket} onClose={() => setSorting(false)} onDone={changed} /> : null}
       {assigning ? <AssignModal styles={styles} server={server} ticket={ticket} me={me} onClose={() => setAssigning(false)} onDone={changed} /> : null}
-      {starting && localPath ? (
+      {starting && localPath && (ready || !startFirst) ? (
         <StartModal
           styles={styles}
           server={server}
@@ -338,6 +368,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
   const tell = useRpc(carryOnTicket);
   // The work as it was when this dialog opened: that is what the user accepts.
   const [work] = useState(props.work);
+  const [seen] = useState(() => lastRead(props.ticket));
   // Once it is merged, trying again only changes the ticket.
   const [merged, setMerged] = useState(false);
   const mergeable = action.merges && work && !work.merged && !merged ? work : null;
@@ -360,7 +391,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
         await merge({ ...target, branch, head, base });
         setMerged(true);
       }
-      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside }).catch((error) => {
+      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside, ...(action.to === "ready" ? { seen } : {}) }).catch((error) => {
         throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
       });
       // The ticket has moved by now, so a session that cannot be told does not undo it.

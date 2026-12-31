@@ -11,17 +11,20 @@ const EVERY_MS = 60_000;
 const FILE = join(DATA_DIR, "seen.json");
 
 /** When each ticket of the user had last changed, as of the last look. */
-const seen = z.object({ account: z.string(), tickets: z.record(z.string(), z.string()), /** Those to be sorted out that were told of; missing in a file of before. */ triage: z.array(z.number()).optional() });
+const seen = z.object({ account: z.string(), tickets: z.record(z.string(), z.string()), /** Those to be sorted out that were told of; missing in a file of before. */ triage: z.array(z.number()).optional(), /** The same for those that came in ready. */ ready: z.array(z.number()).optional() });
 export type Seen = z.infer<typeof seen>;
 export type News = { ticket: Ticket; event: TicketEvent };
 type Tell = (news: News) => Promise<boolean>;
 
+/** Whether the system that sent a ticket wrote this, which the user has to read. */
+const added = (ticket: Ticket, { kind, user }: TicketEvent): boolean => kind === "comment" && ticket.from_service && user?.id === ticket.creator?.id;
+
 /**
  * What someone else did last to a ticket that is the user's, or was at the time given: gave it to them,
- * moved it, or took it away. A note among it is worth more than the bare last step.
+ * moved it, added to it from outside, or took it away. A note among it is worth more than the bare last step.
  */
 export function newsOf(ticket: Ticket, me: Me, since: string | undefined): TicketEvent | null {
-  const steps = (ticket.events ?? []).filter(({ kind, created_at }) => (kind === "assigned" || kind === "status") && (!since || Date.parse(created_at) > Date.parse(since)));
+  const steps = (ticket.events ?? []).filter((event) => (event.kind === "assigned" || event.kind === "status" || added(ticket, event)) && (!since || Date.parse(event.created_at) > Date.parse(since)));
   if (ticket.assignee?.id !== me.id) {
     // What becomes of it in other hands is not the user's business any more, only that it went.
     const taken = since ? steps.findLast(({ kind, old }) => kind === "assigned" && old === me.name) : undefined;
@@ -75,25 +78,41 @@ export async function look(api: Pick<TicketApi, "tickets" | "ticket">, account: 
 }
 
 /**
- * Looks for tickets that nobody has sorted out, and tells of those that were not among them before.
- * One that was sorted out and comes back is news again. The first look only takes note, and the
- * user's own are told of by `look`.
+ * Looks for tickets that wait for anyone: to be sorted out, or `ready` as a system sent them. It tells of
+ * those that were not among them before. One that was sorted out and comes back is news again, one that a
+ * colleague marked ready is none. The first look only takes note, and whoever has a ticket hears of it by
+ * `look`.
  */
-export async function lookForNew(api: Pick<TicketApi, "tickets" | "ticket">, me: Me, before: readonly number[] | undefined, tell: Tell, current: () => Promise<boolean>): Promise<number[]> {
-  const { tickets, truncated } = await api.tickets({ status: ["triage"] });
+export async function lookForNew(api: Pick<TicketApi, "tickets" | "ticket" | "members">, status: "triage" | "ready", before: readonly number[] | undefined, tell: Tell, current: () => Promise<boolean>): Promise<number[]> {
+  const { tickets, truncated } = await api.tickets({ status: [status] });
   const ids: number[] = [];
-  for (const { id, assignee } of tickets) {
-    if (before && !before.includes(id) && assignee?.id !== me.id) {
+  const teams = new Map<number, Promise<{ id: number }[]>>();
+  /** Nobody when it cannot be told: the server did not answer, or the project is switched off and not listed. */
+  const members = (projectId: number) => {
+    const team = teams.get(projectId) ?? api.members(projectId).catch(() => []);
+    teams.set(projectId, team);
+    return team;
+  };
+  for (const { id, assignee, from_service, project } of tickets) {
+    if (status === "triage" && assignee) {
+      // It waits for its assignee, and for anyone once that is over, or they left the project: then it is news
+      // to the others, so it is not noted before.
+      const people = await members(project.id);
+      if (!people.length && before?.includes(id)) ids.push(id);
+      if (!people.length || people.some((item) => item.id === assignee.id)) continue;
+    }
+    if (before && !before.includes(id) && (status === "triage" || (from_service && !assignee))) {
       // Read again for its history. One sorted out meanwhile is no news any more.
       const ticket = await api.ticket(id).catch(() => null);
       if (!(await current())) return [...before];
-      const event = ticket?.status === "triage" ? ticket.events?.findLast(({ kind }) => kind === "created" || kind === "status") : undefined;
+      const last = ticket?.status === status ? ticket.events?.findLast(({ kind }) => kind === "created" || kind === "status") : undefined;
+      const event = status === "triage" || last?.kind === "created" ? last : undefined;
       if (!ticket || (event && !(await tell({ ticket, event }).catch(() => false)))) continue;
     }
     ids.push(id);
   }
   // With more than were listed, one told of before may just not have come up.
-  return truncated && before ? [...new Set([...ids, ...before])] : ids;
+  return truncated && before ? [...ids, ...before.filter((id) => !tickets.some((item) => item.id === id))] : ids;
 }
 
 /** What the last look saw; null when there was none, or its file cannot be read, which makes the next look the first. */
@@ -127,12 +146,13 @@ export function watch(server: Pick<PluginServerContext, "notifications">): { loo
     const account = `${connection.url}#${me.id}`;
     const now = await look(api, account, me, before, (news) => tell(news), current);
     // Without a word nobody would know why they hear of a ticket that is not theirs. The team's is Chinese.
-    const call: Tell = (news) => tell(news, news.ticket.priority === "urgent" ? "紧急，待分诊" : "待分诊");
-    const known = before?.account === account ? before.triage : undefined;
+    const call = (word: string): Tell => (news) => tell(news, news.ticket.priority === "urgent" ? `紧急，${word}` : word);
+    const known = before?.account === account ? before : null;
     // When it fails, what was told above must be kept all the same.
-    now.triage = await lookForNew(api, me, known, call, current).catch(() => known);
+    now.triage = await lookForNew(api, "triage", known?.triage, call("待分诊"), current).catch(() => known?.triage);
+    now.ready = await lookForNew(api, "ready", known?.ready, call("待处理"), current).catch(() => known?.ready);
     if (!(await current())) return;
-    if (JSON.stringify([now.tickets, now.triage]) !== JSON.stringify([before?.tickets, before?.triage])) changed();
+    if (JSON.stringify([now.tickets, now.triage, now.ready]) !== JSON.stringify([before?.tickets, before?.triage, before?.ready])) changed();
     await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
     await writeFile(FILE, JSON.stringify(now), { mode: 0o600 });
   };

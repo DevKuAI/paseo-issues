@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { actionsFor, canStart } from "../client/actions";
+import { actionsFor, canStart, canTake } from "../client/actions";
 import { type Attached, attachedOf, give, openDraft } from "../client/drafts";
 import { forget, keep, peek, take } from "../client/kept";
 import { answer } from "../client/messages";
@@ -38,6 +38,8 @@ test("tickets are the user's, free to take, or someone else's, and only the firs
   expect(starts("ready")).toEqual([true, true, false]);
   expect(starts("working")).toEqual([true, false, false]);
   expect(starts("triage")).toEqual([false, false, false]);
+  expect([mine, null, theirs].map((assignee) => canTake({ status: "triage", assignee }, me))).toEqual([true, true, false]);
+  expect(canTake({ status: "needs_info", assignee: mine }, me)).toBe(false);
 });
 
 test("the work is of whoever started last, wherever the ticket went since", () => {

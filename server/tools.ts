@@ -49,6 +49,7 @@ export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
       async execute(_input, { agent }) {
         const { api, id } = await own(agent.id);
         const ticket = await api.ticket(id);
+        if (ticket.status === "triage") throw new Error(`Something was added to ticket #${id} from outside the team, and the user has to read it first. Stop, and tell them to look at the ticket and mark it ready.`);
         return { text: describe(ticket, await localFiles(api, ticket)) };
       },
     }),

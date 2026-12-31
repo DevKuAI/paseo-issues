@@ -56,3 +56,16 @@ test("the token does not follow a redirect", async () => {
   await expect(api.me()).rejects.toThrow("unreachable");
   expect(reached).toBe(0);
 });
+
+test("the type and the priority are changed, and an older server is said to be one", async () => {
+  const sent: string[] = [];
+  const api = await serve(async (request, response) => {
+    for await (const chunk of request) sent.push(`${request.method} ${request.url} ${chunk}`);
+    json(response, 200, ticket({ priority: "high" }));
+  });
+  expect((await api.sort(12, { priority: "high" })).priority).toBe("high");
+  expect(sent).toEqual(['POST /api/v1/tickets/12 {"priority":"high"}']);
+  server?.close();
+  const old = await serve((_request, response) => json(response, 405, { message: "Method Not Allowed" }));
+  await expect(old.sort(12, { priority: "high" })).rejects.toThrow("too_old");
+});

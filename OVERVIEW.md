@@ -10,15 +10,15 @@ Ticket projects are matched to the projects on your host by their Git address, w
 
 1. **Report.** A ticket that a member creates is "Ready" at once. One that another system sends in starts in "To triage": a person reads it, then marks it ready, asks for information or rejects it.
 2. **Client confirmation.** Only for a new feature in a project that asks for it: it is created with who agreed, when, and where that can be checked. For a ticket that became a new feature later, choose "Record the client's agreement"; work cannot start before that.
-3. **Start.** Choose "Start with an agent". A ticket that nobody has taken goes to whoever starts first; one that a colleague has must be assigned to you first.
+3. **Start.** Choose "Start with an agent", or "Work on it myself" when no agent is needed: that only marks the ticket as in progress. A ticket that nobody has taken goes to whoever starts first; one that a colleague has must be assigned to you first.
 4. **Work.** The agent works in the ticket's session, checks the result and submits it for review. When something only the reporter knows is missing, the agent says so in the session, and you ask for the information.
 5. **Review.** Read what the agent wrote, its commits and the changed files. Choose "Accept", and merge the work into your local default branch along with that if you like. Or choose "Send back" with a reason: the session makes the changes and submits again.
 6. **Go live.** An accepted ticket is not live yet. Push the default branch, release it the way your project does, then choose "Mark as live". The plugin does not release anything. When there is nothing to release, choose "Done, nothing to release" in the review instead.
 
 | Status | Meaning | What comes next |
 | --- | --- | --- |
-| To triage | Sent in by another system, read by nobody yet | Mark ready, Ask for info, Reject |
-| Ready | Can be started | Start with an agent, Ask for info, Reject |
+| To triage | Sent in or added to by another system, read by nobody yet | Mark ready, Mark ready and start an agent, Ask for info, Reject |
+| Ready | Can be started | Start with an agent, Work on it myself, Ask for info, Reject |
 | Working | Its assignee and an agent are on it | Submit for review, Put back, Ask for info |
 | Needs info | Waits for the reporter | "To triage" by itself once the other system has added something; Mark ready, Reject |
 | To review | Finished, waits for a person to check | Accept, Send back, Done, nothing to release |
@@ -44,7 +44,7 @@ The reporter reads the reasons for asking and for rejecting, and what you mark a
 - Start an agent with one of your agent profiles or models, in a new worktree or in the project folder. A worktree starts from the newest state of the project's default branch, including commits you have not pushed, or for a ticket that was handed over with work from the branch your colleague pushed. Starting takes the ticket, so two people do not work on the same one.
 - Assign a ticket to a colleague. The session can write the handover note, and with your consent the plugin pushes the ticket's branch to origin, so that they can carry on from there. A handover never pushes the project's own branch, and nothing is pushed by force.
 - Have an agent set things up: it lists the changes to projects you ask for, or what to add for the projects on this computer, and nothing changes before you apply the list. This needs an admin's account. An agent can also fetch projects of the team that are not on this computer. `/ticket-setup` does it from a session.
-- Get a notification when someone gives you a ticket, moves or ends one of yours, or takes it away, and when a new one waits to be sorted out. The plugin looks once a minute.
+- Get a notification when someone gives you a ticket, moves or ends one of yours, or takes it away, and when a new one waits to be sorted out or another system sent one that is ready. Only whoever has a ticket hears that something was added to it. The plugin looks once a minute.
 - Handle a ticket without leaving its session: "Ticket #N" above the message box opens the whole ticket beside it, to submit, accept, send back, merge, push, assign, comment, or record what the client agreed to. "Answer on the ticket" has the session write what was done and how it was checked; you read it, and it goes along with the submission for review, or as a comment when the ticket is not in work. A session that was not started from a ticket can be linked to one of yours, or to one that nobody has taken, and unlinked again.
 
 ## What agents can do

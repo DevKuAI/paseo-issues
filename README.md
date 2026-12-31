@@ -55,6 +55,7 @@ Requests go to `<server address>/api/v1` with `Authorization: Bearer <token>`. F
 | `GET /files/{id}` | its bytes |
 | `POST /tickets` `{project, type, priority, title, content, confirmation, files?}` | the new ticket; `confirmation` is `{by, at, evidence}` or null |
 | `POST /tickets/{id}/confirmation` `{confirmation: {by, at, evidence, version}, title, content}` | the ticket, with the text the client agreed to |
+| `POST /tickets/{id}` `{type?, priority?}` | the ticket, with what was given changed |
 | `POST /tickets/{id}/status` `{status, note, public, files?}` | the ticket |
 | `POST /tickets/{id}/assignee` `{user_id, note, branch?}` | the ticket; `user_id` null gives it back, `branch` says where the work so far was pushed |
 | `POST /tickets/{id}/comments` `{body, public, files?}`; the body may be empty with files | the ticket |

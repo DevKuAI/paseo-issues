@@ -20,6 +20,7 @@ const keyOf = (connection: Connection, id: number, agentId: string) => `reply to
 /** Asks a session of the ticket for the answer, and returns while it writes. */
 export async function askForReply(paseo: Paseo, connection: Connection, id: number, agentId: string): Promise<void> {
   const ticket = await ticketApi(connection).ticket(id);
+  if (ticket.status === "triage") return fail("unread");
   const session = (await sessionsOf(paseo, connection.url, id)).find((one) => one.agentId === agentId);
   if (!session) return fail("no_session");
   await ask(paseo, session, keyOf(connection, id, agentId), `${ASK}\n\nThe ticket as it is now:\n\n${describe(ticket)}`);

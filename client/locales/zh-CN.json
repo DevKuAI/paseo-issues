@@ -64,7 +64,13 @@
   "openSession": "打开会话",
   "startDisabled": "还没有设置「{{project}}」在本机的目录，请在插件设置里选择。",
   "openSettings": "打开设置",
+  "sort": {
+    "title": "类型和优先级",
+    "save": "保存"
+  },
   "action": {
+    "take": "确认并交给 AI",
+    "byHand": "自己处理",
     "start": "交给 AI 处理",
     "accept": "确认可处理",
     "submit": "提交验收",
@@ -156,6 +162,8 @@
     "not_a_ticket_server": "这个地址的返回不像工单系统。请检查地址，并确认插件是最新版本。",
     "no_local_project": "还没有设置这个项目在本机的目录，请在插件设置里选择。",
     "already_starting": "这张工单正在启动，请稍等，会话会出现在工单里。",
+    "unread": "工单有新内容，还没有人看过。请先看工单，确认可以处理后再继续。",
+    "changed_since": "打开这个窗口以后，工单又有了新内容。请先关掉窗口，看过后再试。",
     "not_startable": "只能开始「待处理」或你正在处理的工单，请刷新后再看。",
     "other_server": "这张工单不在当前连接的服务器上，请返回列表。",
     "no_model": "本机不能使用这个配置文件或模型，请换一个。",
@@ -343,6 +351,7 @@
   },
   "truncatedClosed": "只显示最近 500 张。",
   "done": {
+    "sorted": "已修改 #{{id}} 的类型和优先级",
     "moved": "#{{id}} 已改为「{{status}}」",
     "commented": "已评论 #{{id}}",
     "assigned": "#{{id}} 已分配给 {{name}}",

@@ -34,5 +34,8 @@ const MOVES: Record<Status, readonly Action[]> = {
 export const canStart = (ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id">): boolean =>
   ticket.assignee?.id === me.id ? ticket.status === "ready" || ticket.status === "working" : !ticket.assignee && ticket.status === "ready";
 
+/** The same for one still to be sorted out, once the user has read it. */
+export const canTake = (ticket: Pick<Ticket, "status" | "assignee">, me: Pick<Me, "id">): boolean => ticket.status === "triage" && (!ticket.assignee || ticket.assignee.id === me.id);
+
 /** What may be done with a ticket besides passing it on, by whoever sees it. */
 export const actionsFor = (ticket: Pick<Ticket, "status">): readonly Action[] => [...(MOVES[ticket.status as Status] ?? []), COMMENT];

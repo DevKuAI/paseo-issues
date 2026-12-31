@@ -12,7 +12,7 @@ export const TYPES = ["bug", "data", "feature", "question", "other"] as const;
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 
 /** Codes the client has words for. Any other error message is shown as it came. */
-export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "no_files", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "old_paseo", "no_session", "no_picture", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running"] as const;
+export const ERROR_CODES = ["not_connected", "bad_url", "bad_token", "service_token", "token_needed", "too_old", "no_files", "login_expired", "not_a_plan", "unreachable", "not_a_ticket_server", "no_local_project", "already_starting", "not_startable", "other_server", "no_model", "no_base_branch", "base_diverged", "no_work_branch", "already_linked", "old_paseo", "no_session", "no_picture", "outdated_session", "agent_busy", "work_changed", "not_on_base", "base_dirty", "merge_conflict", "not_in_review", "push_running", "unread", "changed_since"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** The label of an agent that works on a ticket: "<server address>#<ticket id>". */
@@ -298,9 +298,18 @@ export const getTicket = defineRpc({
 
 export const moveTicket = defineRpc({
   name: "tickets.move",
-  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), files: fileIds, /** The session it is done from. */ agentId: z.string().optional() }),
+  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), files: fileIds, /** The session it is done from. */ agentId: z.string().optional(), /** What the user had read, see `lastRead`. */ seen: z.number().optional() }),
   output: z.object({}),
 });
+
+/** Takes a ready ticket to work on it without an agent. */
+export const takeTicket = defineRpc({ name: "tickets.take", input: which, output: z.object({}) });
+
+/** The last line of a ticket's history as it is on the screen: what comes after it has not been read. */
+export const lastRead = (ticket: Pick<Ticket, "events">): number => ticket.events?.at(-1)?.id ?? 0;
+
+/** Changes what kind of ticket it is and how urgent; what is left out stays. */
+export const sortTicket = defineRpc({ name: "tickets.sort", input: which.extend({ type: z.enum(TYPES).optional(), priority: z.enum(PRIORITIES).optional() }), output: z.object({}) });
 
 export const commentTicket = defineRpc({
   name: "tickets.comment",
@@ -339,6 +348,8 @@ export const startTicket = defineRpc({
     /** Start from the branch the ticket was handed over with, not from the project's. */
     continueWork: z.boolean(),
     instructions: z.string(),
+    /** For a ticket still to be sorted out: that the user has read it, up to this line of its history. */
+    read: z.number().nullable(),
   }),
   output: z.object({ agentId: z.string() }),
 });

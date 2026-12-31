@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Paseo } from "../server/sessions";
 import { choices, launchConfig, textMark } from "../server/sessions";
-import { start } from "../server/start";
+import { ticketApi } from "../server/api";
+import { start, take } from "../server/start";
 import { TEXT_LABEL, TICKET_LABEL, type Ticket, preferences } from "../shared/contracts";
-import { ticket } from "./fixtures";
+import { started, ticket } from "./fixtures";
 
 const connection = { url: "https://issues.example.com", token: "t" };
 const me = { id: 7, name: "Ann", role: "member" };
@@ -63,7 +64,7 @@ function daemon() {
   return { paseo: paseo as unknown as Paseo, created, worktrees, state };
 }
 
-const input = (change: object = {}) => ({ server: connection.url, id: stored.id, requestId: `r${++next}`, choiceId: "profile:full", worktree: true, continueWork: true, instructions: "", ...change });
+const input = (change: object = {}) => ({ server: connection.url, id: stored.id, requestId: `r${++next}`, choiceId: "profile:full", worktree: true, continueWork: true, instructions: "", read: null, ...change });
 const settings = preferences.schema.parse({});
 
 beforeEach(() => {
@@ -184,4 +185,41 @@ test("a profile without a model runs the provider's default, one without a provi
   expect(await launchConfig(paseo, "profile:bare")).toMatchObject({ provider: "claude/opus" });
   expect(await launchConfig(paseo, "model:claude/haiku")).toEqual({ provider: "claude/haiku", modeId: "auto" });
   expect((await choices(paseo)).profiles.map(({ id }) => id)).toEqual(["profile:full", "profile:bare"]);
+});
+
+test("one still to be sorted out is marked ready first, unless a colleague has it", async () => {
+  const steps: string[] = [];
+  vi.stubGlobal("fetch", async (address: string, init: { method: string; body?: string }) => {
+    if (address.endsWith("/me")) return Response.json(me);
+    if (init.method === "POST") {
+      const { status } = JSON.parse(init.body ?? "{}");
+      steps.push(status);
+      stored = { ...stored, status, assignee: status === "working" ? me : stored.assignee };
+    }
+    return Response.json(stored);
+  });
+  const { paseo, created } = daemon();
+  stored = { ...stored, status: "triage", assignee: { id: 8, name: "Ben" } };
+  await expect(start(input(), connection, paseo, settings)).rejects.toThrow("not_startable");
+  expect(steps).toEqual([]);
+  // Opened while it was ready, or before the last addition: nobody has read that.
+  stored = { ...stored, assignee: null, events: [{ ...started(me, 5), kind: "comment" }] };
+  await expect(start(input(), connection, paseo, settings)).rejects.toThrow("unread");
+  await expect(start(input({ read: 4 }), connection, paseo, settings)).rejects.toThrow("changed_since");
+  expect([steps, created]).toEqual([[], []]);
+  await start(input({ read: 5 }), connection, paseo, settings);
+  expect(steps).toEqual(["ready", "working"]);
+  expect(created).toHaveLength(1);
+});
+
+test("a ticket is taken by hand only while it is ready and free", async () => {
+  const api = ticketApi(connection);
+  for (const change of [{ status: "review", assignee: me }, { status: "triage" }, { assignee: { id: 8, name: "Ben" } }]) {
+    stored = { ...ticket({ id: 1 }), ...change };
+    await expect(take(api, 1)).rejects.toThrow("not_startable");
+  }
+  expect(moves).toBe(0);
+  stored = ticket({ id: 1 });
+  await take(api, 1);
+  expect(moves).toBe(1);
 });

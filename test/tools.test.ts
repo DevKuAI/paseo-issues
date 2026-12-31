@@ -100,3 +100,8 @@ test("what an agent writes into a ticket leaves the folders of this computer out
   const { ticketTools } = await import("../server/tools");
   for (const { name, description } of ticketTools(`${url}#12`)) if (name !== "ticket_read") expect(description).toContain("from its root");
 });
+
+test("what nobody has read yet is not given to an agent", async () => {
+  stored = { ...stored, status: "triage" };
+  await expect(call("ticket_read", {})).rejects.toThrow("has to read it first");
+});

@@ -1,8 +1,8 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
-import { type Me, type Preferences, TEXT_LABEL, TICKET_LABEL, type Ticket, type startTicket } from "../shared/contracts";
-import { ticketApi } from "./api";
+import { type Me, type Preferences, TEXT_LABEL, TICKET_LABEL, type Ticket, lastRead, type startTicket } from "../shared/contracts";
+import { type TicketApi, ticketApi } from "./api";
 import { type Connection, fail } from "./connection";
 import { localFiles } from "./files";
 import { type Base, findBase, findHandover, freeBranch, headOf } from "./git";
@@ -25,7 +25,8 @@ const unused = new Map<string, string>();
 const mine = (ticket: Ticket, me: Me) => ticket.assignee?.id === me.id;
 
 /**
- * Takes the ticket on the server, then starts an agent for it in the project's folder on this host.
+ * Takes the ticket on the server, then starts an agent for it in the project's folder on this host. One
+ * still to be sorted out is marked ready before: the user has read it, and says so by starting.
  * All that can be checked is checked before; taking comes before starting, so that of two people only
  * one starts. When the agent still fails to start, the ticket stays with the user, who can try again.
  */
@@ -45,18 +46,36 @@ export async function start(input: Input, connection: Connection, paseo: Paseo, 
   }
 }
 
+/** Refuses when the ticket went on after what the user read. The server checks it again as it moves the ticket, unless it is an older one. */
+export function checkRead(ticket: Ticket, read: number): void {
+  if (lastRead(ticket) !== read) fail("changed_since");
+}
+
+/** Takes a ready ticket for the user, without an agent. Any other they may see on a page that is out of date: the same step would send a colleague's work back. */
+export async function take(api: Pick<TicketApi, "ticket" | "me" | "move">, id: number): Promise<void> {
+  const [found, me] = await Promise.all([api.ticket(id), api.me()]);
+  if (found.status !== "ready" || (found.assignee && !mine(found, me))) fail("not_startable");
+  await api.move(id, "working", "", false, [], lastRead(found));
+}
+
 async function run(input: Input, key: string, connection: Connection, paseo: Paseo, preferences: Preferences): Promise<Started> {
   const api = ticketApi(connection);
   const [found, me, { projects }, config] = await Promise.all([api.ticket(input.id), api.me(), paseo.projects.list(), launchConfig(paseo, input.choiceId)]);
   const resumed = found.status === "working" && mine(found, me);
   // Someone else's ticket is theirs to start, for an admin too: the server would leave it with them.
-  if (!resumed && !(found.status === "ready" && (!found.assignee || mine(found, me)))) fail("not_startable");
+  if (!resumed && !((found.status === "ready" || found.status === "triage") && (!found.assignee || mine(found, me)))) fail("not_startable");
 
   const cwd = localPath(connection.url, found.project, preferences.projectPaths, projects);
   if (!cwd || !(await stat(cwd).then((item) => item.isDirectory(), () => false))) return fail("no_local_project");
   const carriedOn = input.worktree && input.continueWork ? found.branch : null;
   const base = !input.worktree ? null : carriedOn ? await findHandover(cwd, carriedOn) : await findBase(cwd, found.project.default_branch);
 
+  // Only what the user had before them when they said so: what came since is no one's reading yet.
+  if (found.status === "triage") {
+    if (input.read === null) return fail("unread");
+    checkRead(found, input.read);
+    await api.move(input.id, "ready", "", false, [], input.read);
+  }
   const ticket = resumed ? found : await api.move(input.id, "working");
   // It may have been given to someone else since it was read.
   if (ticket.status !== "working" || !mine(ticket, me)) fail("not_startable");

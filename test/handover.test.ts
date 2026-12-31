@@ -196,3 +196,10 @@ test("a session answers on its ticket, and is waited for without the call that a
   expect(replyOf(connection, dropped, "a")?.state).toBe("failed");
   expect(replyOf(connection, dropped, "b")).toBeNull(); // another session on the same ticket has its own
 });
+
+test("a session does not answer to what nobody has read yet", async () => {
+  vi.stubGlobal("fetch", async () => Response.json(ticket({ id, status: "triage" })));
+  send.mockClear();
+  await expect(askForReply(daemon(), connection, id, "a")).rejects.toThrow("unread");
+  expect(send).not.toHaveBeenCalled();
+});

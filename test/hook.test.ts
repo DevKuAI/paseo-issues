@@ -47,7 +47,7 @@ test("a session that is started for a ticket opens with its tools, one that only
     agents: { create },
   };
   const { start } = await import("../server/start");
-  const input = { server: url, id: 12, requestId: "r", choiceId: "model:claude/opus", worktree: false, continueWork: false, instructions: "" };
+  const input = { server: url, id: 12, requestId: "r", choiceId: "model:claude/opus", worktree: false, continueWork: false, instructions: "", read: null };
   await start(input, { url, token: "t" }, paseo as never, preferences.schema.parse({}));
   expect(opened).toEqual(["ticket_read", "ticket_comment", "ticket_submit"]);
   expect(await open("mine", {})).toHaveLength(3); // opened again later

@@ -64,7 +64,13 @@
   "openSession": "Open session",
   "startDisabled": "No folder on this host is set for {{project}}. Choose one in the plugin's settings.",
   "openSettings": "Open settings",
+  "sort": {
+    "title": "Type and priority",
+    "save": "Save"
+  },
   "action": {
+    "take": "Mark ready and start an agent",
+    "byHand": "Work on it myself",
     "start": "Start with an agent",
     "accept": "Mark ready",
     "submit": "Submit for review",
@@ -156,6 +162,8 @@
     "not_a_ticket_server": "This address does not answer like a ticket server. Check it, and that the plugin is up to date.",
     "no_local_project": "No folder on this host is set for this project. Choose one in the plugin's settings.",
     "already_starting": "This ticket is being started already. Wait a moment: the session will show in the ticket.",
+    "unread": "Something was added to the ticket that nobody has read yet. Read the ticket and mark it ready first.",
+    "changed_since": "Something was added to the ticket after you opened this. Close it, read the ticket and try again.",
     "not_startable": "Only a ready ticket, or one you are already working on, can be started. Refresh and look again.",
     "other_server": "This ticket is on another server than the connected one. Go back to the list.",
     "no_model": "This profile or model is not available on this host. Choose another.",
@@ -348,6 +356,7 @@
   },
   "truncatedClosed": "Only the last 500 are shown.",
   "done": {
+    "sorted": "Changed the type and priority of #{{id}}",
     "moved": "#{{id}} is now \"{{status}}\"",
     "commented": "Commented on #{{id}}",
     "assigned": "#{{id}} assigned to {{name}}",
