@@ -288,7 +288,7 @@ function Form(props: Props & ProjectList & { onMade(ticket: Created): void }) {
         </>
       ) : null}
       <View style={{ gap: 4 }}>
-        <Options styles={styles} firstRef={projectRef} error={missing(t("create.needProject"), !project)} label={t("create.project")} value={project} options={all.map(({ key, name, category }) => ({ value: key, label: category ? `${name} · ${t(`category.${category}`)}` : name }))} onChange={setProject} />
+        <Options styles={styles} firstRef={projectRef} error={missing(t("create.needProject"), !project)} label={t("create.project")} value={project} options={all.map(({ key, name, category }) => ({ value: key, label: `${name} · ${t(`category.${category}`)}` }))} onChange={setProject} />
         {!all.length ? <Text style={styles.muted}>{t("settings.noProjects")}</Text> : null}
       </View>
       <Options<(typeof TYPES)[number]> styles={styles} label={t("create.type")} value={type} options={TYPES.map((value) => ({ value, label: word("type", value) }))} onChange={setType} />

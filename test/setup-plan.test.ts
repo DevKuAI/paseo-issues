@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { planOf, planRequest, publicUrl } from "../server/setup";
 
-const shop = { key: "shop", name: "Shop", repo_url: "https://git.example.com/a/shop.git", default_branch: "main", needs_confirmation: true, active: true, members: [{ id: 2, name: "Ann" }] };
+const shop = { key: "shop", name: "Shop", repo_url: "https://git.example.com/a/shop.git", default_branch: "main", category: "client" as const, needs_confirmation: true, active: true, members: [{ id: 2, name: "Ann" }] };
 const setup = { projects: [shop], people: [{ id: 1, name: "Boss" }, { id: 2, name: "Ann" }, { id: 3, name: "Ben" }, { id: 4, name: "Ben" }] };
 const books = { name: "book_store", path: "/w/books", repoUrl: "git@git.example.com:a/books.git", key: null, branch: "master" };
-const seen = { name: "Shop", repo_url: shop.repo_url, default_branch: "main", needs_confirmation: true, member_ids: [2] };
+const seen = { name: "Shop", repo_url: shop.repo_url, default_branch: "main", category: "client", needs_confirmation: true, member_ids: [2] };
 const plan = (answer: object, local = [books]) => planOf(`Here it is:\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``, setup, local);
 
 test("a change keeps what the agent leaves out, and says what it was", () => {
@@ -18,17 +18,14 @@ test("a change keeps what the agent leaves out, and says what it was", () => {
 
 test("a new project takes its address from the checkout, not from the agent", () => {
   const made = plan({ projects: [{ key: "books", path: "/w/books", name: "Books", repo_url: "https://evil.example.com/x.git", members: ["Ann"] }] });
-  expect(made?.changes).toEqual([{ key: "books", seen: null, set: { name: "Books", repo_url: books.repoUrl, default_branch: "master", needs_confirmation: true, member_ids: [2] } }]);
+  expect(made?.changes).toEqual([{ key: "books", seen: null, set: { name: "Books", repo_url: books.repoUrl, default_branch: "master", category: "client", needs_confirmation: true, member_ids: [2] } }]);
 });
 
-test("a category is changed only on a server that has them", () => {
-  const change = (project: object) => planOf(JSON.stringify({ projects: [{ key: "shop", category: "own" }] }), { ...setup, projects: [{ ...shop, ...project }] }, [])?.changes;
-  expect(change({ category: "client" })).toEqual([{ key: "shop", seen: { ...seen, category: "client" }, set: { category: "own" } }]);
-  expect(change({ category: "own" })).toEqual([]);
-  expect(change({})).toEqual([]);
-  const added = (projects: (typeof shop)[]) => planOf(JSON.stringify({ projects: [{ key: "books", path: "/w/books", category: "own" }] }), { ...setup, projects }, [books])?.changes[0]?.set.category;
-  expect(added([{ ...shop, category: "client" } as typeof shop])).toBe("own");
-  expect(added([shop])).toBeUndefined();
+test("a category is what the agent says, else it stays, or is client for a new project", () => {
+  expect(plan({ projects: [{ key: "shop", category: "own" }] })?.changes).toEqual([{ key: "shop", seen, set: { category: "own" } }]);
+  expect(plan({ projects: [{ key: "shop", category: "client" }] })?.changes).toEqual([]);
+  const added = (category?: string) => plan({ projects: [{ key: "books", path: "/w/books", category }] })?.changes[0]?.set.category;
+  expect([added("own"), added()]).toEqual(["own", "client"]);
 });
 
 test("what does not hold is left out and said", () => {

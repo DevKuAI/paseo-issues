@@ -47,7 +47,7 @@ export const settingsOf = ({ name, repo_url, default_branch, category, needs_con
   name,
   repo_url,
   default_branch,
-  ...(category ? { category } : {}),
+  category,
   needs_confirmation,
   member_ids: members.map(({ id }) => id),
 });
@@ -90,8 +90,6 @@ export function planOf(text: string, { projects, people }: Setup, local: readonl
   if (!answer.success) return null;
   const left: Left[] = [];
   const changes = new Map<string, Planned>();
-  // A server from before there were categories leaves them out.
-  const sorts = projects.every(({ category }) => category);
   for (const { key, path, members, ...item } of answer.data.projects) {
     const there = projects.find((project) => project.key === key);
     const folder = path ? local.find((one) => one.path === path) : undefined;
@@ -101,7 +99,7 @@ export function planOf(text: string, { projects, people }: Setup, local: readonl
     else if (path ? !folder || !KEY.test(key) : !there) left.push({ why: "no_project", about: key });
     else {
       const seen = there ? settingsOf(there) : null;
-      const now = seen ?? { name: folder?.name ?? key, repo_url: folder?.repoUrl ?? "", default_branch: folder?.branch ?? "main", ...(sorts ? { category: "client" as const } : {}), needs_confirmation: true, member_ids: [] };
+      const now = seen ?? { name: folder?.name ?? key, repo_url: folder?.repoUrl ?? "", default_branch: folder?.branch ?? "main", category: "client" as const, needs_confirmation: true, member_ids: [] };
       const { ids, unclear } = idsOf(members, withMembers(people, there ? [there] : []), now.member_ids);
       left.push(...unclear.map((about) => ({ why: "no_person" as const, about })));
       const wanted: ProjectSettings = {
@@ -109,8 +107,7 @@ export function planOf(text: string, { projects, people }: Setup, local: readonl
         repo_url: there && item.repo_url !== undefined ? publicUrl(item.repo_url.trim()) : now.repo_url,
         // The server says when it is no good, and the user corrects it.
         default_branch: item.default_branch?.trim() || now.default_branch,
-        // Not for a server that does not know it.
-        ...(now.category ? { category: item.category ?? now.category } : {}),
+        category: item.category ?? now.category,
         needs_confirmation: item.needs_confirmation ?? now.needs_confirmation,
         member_ids: ids,
       };

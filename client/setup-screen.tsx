@@ -278,7 +278,7 @@ function Plan(props: { styles: Styles; server: string; id: string; openAgent(age
       for (const change of ready) {
         const { key, seen } = change;
         // For one to add, `set` has every field; the empty ones only please the types.
-        const project = { ...(seen ?? { name: key, repo_url: "", default_branch: "main", needs_confirmation: true, member_ids: [] }), ...corrected(change, edits) };
+        const project = { ...(seen ?? { name: key, repo_url: "", default_branch: "main", category: "client" as const, needs_confirmation: true, member_ids: [] }), ...corrected(change, edits) };
         try {
           await run({ server, key, seen, project });
           setDone((all) => ({ ...all, [key]: project.name }));
@@ -389,7 +389,7 @@ function Change(props: { styles: Styles; change: Planned; set: Partial<ProjectSe
           )}
           {default_branch !== undefined ? <Field styles={styles} single disabled={locked} label={t("setup.branch")} value={default_branch} onChange={(text) => onEdit({ default_branch: text })} maxLength={200} hint={was(seen?.default_branch ?? "")} /> : null}
           {category !== undefined ? (
-            <Options styles={styles} disabled={locked} label={t("setup.category")} hint={was(seen?.category ? t(`category.${seen.category}`) : "") ?? t("setup.categoryHint")} value={category} options={CATEGORIES.map((value) => ({ value, label: t(`category.${value}`) }))} onChange={(value) => onEdit({ category: value })} />
+            <Options styles={styles} disabled={locked} label={t("setup.category")} hint={was(seen ? t(`category.${seen.category}`) : "") ?? t("setup.categoryHint")} value={category} options={CATEGORIES.map((value) => ({ value, label: t(`category.${value}`) }))} onChange={(value) => onEdit({ category: value })} />
           ) : null}
           {needs_confirmation !== undefined ? (
             <Switch styles={styles} disabled={locked} label={t("setup.confirmation")} hint={was(t(seen?.needs_confirmation ? "setup.on" : "setup.off")) ?? t("setup.confirmationHint")} value={needs_confirmation} onChange={(yes) => onEdit({ needs_confirmation: yes })} />

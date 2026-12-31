@@ -2,7 +2,7 @@ import type { Ticket, TicketEvent } from "../shared/contracts";
 
 export const ticket = (change: Partial<Ticket>): Ticket => ({
   id: 12,
-  project: { id: 1, key: "shop", name: "Shop", repo_url: "https://github.com/acme/shop.git", default_branch: "main", needs_confirmation: false },
+  project: { id: 1, key: "shop", name: "Shop", repo_url: "https://github.com/acme/shop.git", default_branch: "main", category: "client", needs_confirmation: false },
   type: "bug",
   title: "Export times out",
   content: "Exporting 90 days of orders times out.",
