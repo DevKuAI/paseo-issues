@@ -4,7 +4,7 @@ import { AgentChat, ExternalLink, Markdown, Modal, ScrollView, useToast } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
-import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, dropReply, getReply, getTicket, getWork, isWorkOf, lastRead, mergeWork, moveTicket, takeTicket, unconfirmed, writeReply } from "../shared/contracts";
+import { type Result, type Ticket, type TicketEvent, carryOnTicket, commentTicket, dropReply, getReply, getTicket, getWork, isWorkOf, lastRead, mergeWork, moveTicket, reports, takeTicket, unconfirmed, writeReply } from "../shared/contracts";
 import { type Action, actionsFor, canStart, canTake } from "./actions";
 import { AssignModal } from "./assign-modal";
 import { ConfirmModal } from "./confirm-modal";
@@ -12,6 +12,7 @@ import { Files, useFiles } from "./files";
 import { forget, useKept } from "./kept";
 import { Button, Field, Heading, IconButton, Problem, type Styles, Switch, Trouble, Waiting } from "./kit";
 import { answer, useWords } from "./messages";
+import { OutcomeField } from "./outcome";
 import { useSession } from "./session";
 import { SortModal } from "./sort-modal";
 import { StartModal } from "./start-modal";
@@ -356,6 +357,12 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
   const draft = `act:${props.server}#${props.ticket.id}:${action.name}:${props.writer ?? ""}:`;
   const [note, setNote] = useKept(`${draft}note`, "");
   const input = useRef<TextInput>(null);
+  const outside = reports(props.ticket) && ["review", "accepted", "done"].includes(action.to ?? "");
+  // What the user made of one proposal does not hide the next.
+  const proposed = props.ticket.outcome ?? "";
+  const [outcome, setOutcome] = useKept(`${draft}outcome:${proposed}`, proposed);
+  const [silent, setSilent] = useState(false);
+  const outcomeInput = useRef<TextInput>(null);
   const [isPublic, setPublic] = useState(false);
   const [missing, setMissing] = useState(false);
   const writes = WRITTEN.includes(action.name) ? (props.writer ?? "") : "";
@@ -391,7 +398,7 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
         await merge({ ...target, branch, head, base });
         setMerged(true);
       }
-      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside, ...(action.to === "ready" ? { seen } : {}) }).catch((error) => {
+      await move({ ...target, status: action.to, note: note.trim(), public: told, files: files.ids, agentId: props.beside, ...(action.to === "ready" || (outside && action.name !== "submit") ? { seen } : {}), ...(outside ? { outcome: outcome.trim() } : {}) }).catch((error) => {
         throw merges || merged ? new Error(t("work.mergedOnly", { reason: problem(error) })) : error;
       });
       // The ticket has moved by now, so a session that cannot be told does not undo it.
@@ -409,6 +416,11 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
   });
   const files = useFiles(styles, props.server, draft, { locked: send.isPending });
   const submit = () => {
+    if (outside && (action.name === "approve" || action.name === "close") && !outcome.trim()) {
+      setSilent(true);
+      outcomeInput.current?.focus();
+      return;
+    }
     // Files may be a comment by themselves; a move that needs a reason needs words.
     if (action.note === "optional" || note.trim() || (!action.to && files.ids.length)) return send.mutate();
     setMissing(true);
@@ -443,6 +455,18 @@ export function ActionModal(props: { styles: Styles; server: string; ticket: Tic
         ) : null}
         <Problem styles={styles} text={writer.error} />
         {files.field}
+        {outside ? (
+          <OutcomeField
+            styles={styles}
+            inputRef={outcomeInput}
+            value={outcome}
+            error={silent ? t("outcome.required") : null}
+            onChange={(value) => {
+              setOutcome(value);
+              setSilent(false);
+            }}
+          />
+        ) : null}
         {mergeable ? <Switch styles={styles} label={t("work.merge", { base: mergeable.base })} hint={t("work.mergeHint")} value={merging} onChange={setMerging} /> : null}
         {mergeable && merging && mergeable.uncommitted.length ? <Text style={styles.danger}>{t("work.uncommitted", { count: mergeable.uncommitted.length })}</Text> : null}
         {tellable ? <Switch styles={styles} label={t("work.tell")} hint={t("work.tellHint")} value={telling} onChange={setTelling} /> : null}

@@ -12,8 +12,8 @@ Ticket projects are matched to the projects on your host by their Git address, w
 2. **Client confirmation.** Only for a new feature in a project that asks for it: it is created with who agreed, when, and where that can be checked. For a ticket that became a new feature later, choose "Record the client's agreement"; work cannot start before that.
 3. **Start.** Choose "Start with an agent", or "Work on it myself" when no agent is needed: that only marks the ticket as in progress. A ticket that nobody has taken goes to whoever starts first; one that a colleague has must be assigned to you first.
 4. **Work.** The agent works in the ticket's session, checks the result and submits it for review. When something only the reporter knows is missing, the agent says so in the session, and you ask for the information.
-5. **Review.** Read what the agent wrote, its commits and the changed files. Choose "Accept", and merge the work into your local default branch along with that if you like. Or choose "Send back" with a reason: the session makes the changes and submits again.
-6. **Go live.** An accepted ticket is not live yet. Push the default branch, release it the way your project does, then choose "Mark as live". The plugin does not release anything. When there is nothing to release, choose "Done, nothing to release" in the review instead.
+5. **Review.** Read what the agent wrote, its commits and the changed files. Choose "Accept", and merge the work into your local default branch along with that if you like. For a ticket of another system, check what the agent wrote for the reporter: it is required, and sent once the ticket is done. Or choose "Send back" with a reason: the session makes the changes and submits again.
+6. **Go live.** An accepted ticket is not live yet. Push the default branch, release it the way your project does, then choose "Mark as live". For several at once, filter the list by "To release" and choose "Mark as live…". The plugin does not release anything. When there is nothing to release, choose "Done, nothing to release" in the review instead.
 
 | Status | Meaning | What comes next |
 | --- | --- | --- |

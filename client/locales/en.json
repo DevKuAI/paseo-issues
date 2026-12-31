@@ -97,6 +97,21 @@
     "publicHint": "The system that submitted the ticket gets this text and its attachments.",
     "optional": "Note (optional)"
   },
+  "outcome": {
+    "label": "For the reporter",
+    "hint": "Sent to the reporter once the ticket is done. Say what works now and how to use it, in under 200 characters.",
+    "required": "Write what the reporter should know. They get it once the ticket is done."
+  },
+  "release": {
+    "open": "Mark as live…",
+    "title": "Tickets that are live",
+    "hint": "Choose those that are live now. They become done, and each reporter gets their own text.",
+    "all": "All {{count}}",
+    "silent": "Without a text, the reporter only sees that the ticket is done.",
+    "go": "Mark {{count}} as live",
+    "done": "{{count}} tickets are done",
+    "done_one": "{{count}} ticket is done"
+  },
   "cancel": "Cancel",
   "later": "Close and check later",
   "sending": "Sending…",

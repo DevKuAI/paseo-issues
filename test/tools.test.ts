@@ -57,17 +57,17 @@ test("a note stays inside the team and says that an agent wrote it", async () =>
 });
 
 test("only a session whose work was submitted counts as the one to review", async () => {
-  await call("ticket_submit", { summary: "fixed", verification: "tests pass" });
+  await call("ticket_submit", { summary: "fixed", verification: "tests pass", for_reporter: "It is fast now." });
   expect(order).toEqual(["sent", "metadata"]);
   [order, refused] = [[], true];
-  await expect(call("ticket_submit", { summary: "x", verification: "y" })).rejects.toThrow("no");
+  await expect(call("ticket_submit", { summary: "x", verification: "y", for_reporter: "z" })).rejects.toThrow("no");
   expect(order).toEqual([]);
 });
 
 test("submitting leads to review and no further", async () => {
-  const [sent] = await call("ticket_submit", { summary: "fixed", verification: "tests pass" });
+  const [sent] = await call("ticket_submit", { summary: "fixed", verification: "tests pass", for_reporter: "It is fast now." });
   expect(sent?.address).toBe(`${url}/api/v1/tickets/12/status`);
-  expect(sent?.body).toMatchObject({ status: "review", public: false });
+  expect(sent?.body).toMatchObject({ status: "review", public: false, outcome: "It is fast now." });
   expect(sent?.body.note).toContain("fixed\n\ntests pass");
 });
 
@@ -88,7 +88,7 @@ test("a session started on a text that the client has since replaced cannot hand
   await expect(call("ticket_submit", { summary: "x", verification: "y" })).rejects.toThrow("agreed to another text");
   await expect(call("ticket_comment", { body: "x" })).rejects.toThrow("agreed to another text");
   marked = { [TEXT_LABEL]: textMark(stored) };
-  expect(await call("ticket_submit", { summary: "x", verification: "y" })).toHaveLength(1);
+  expect(await call("ticket_submit", { summary: "x", verification: "y", for_reporter: "z" })).toHaveLength(1);
 });
 
 test("after connecting to another server the session's ticket is out of reach", async () => {
@@ -104,4 +104,15 @@ test("what an agent writes into a ticket leaves the folders of this computer out
 test("what nobody has read yet is not given to an agent", async () => {
   stored = { ...stored, status: "triage" };
   await expect(call("ticket_read", {})).rejects.toThrow("has to read it first");
+});
+
+test("a ticket of another system is not handed in without words for its reporter", async () => {
+  await expect(call("ticket_submit", { summary: "x", verification: "y" })).rejects.toThrow("for_reporter");
+  expect(order).toEqual([]);
+  // One of ours, and one on a server that does not know of it.
+  for (const change of [{ from_service: false }, { outcome: undefined }]) {
+    stored = { ...ticket({ id: 12, status: "working", assignee: ann }), ...change };
+    const [sent] = await call("ticket_submit", { summary: "x", verification: "y" });
+    expect(sent?.body).not.toHaveProperty("outcome");
+  }
 });

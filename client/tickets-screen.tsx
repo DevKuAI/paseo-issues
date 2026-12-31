@@ -11,6 +11,7 @@ import { Button, IconButton, Options, type Styles, Tabs, Trouble, useFocus, useS
 import { Login } from "./login";
 import { answer, useWords } from "./messages";
 import { NewTicketModal, type Origin } from "./new-ticket";
+import { ReleaseModal } from "./release-modal";
 import { SetupScreen } from "./setup-screen";
 import { TicketDetail } from "./ticket-detail";
 
@@ -66,7 +67,8 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
   const data = list.data?.value;
   const trouble = list.error ?? list.data?.refused;
   const [creating, setCreating] = useState(false);
-  const [assigning, setAssigning] = useState<Ticket | null>(null);
+  const [assigning, setAssigning] = useState<{ server: string; ticket: Ticket } | null>(null);
+  const [releasing, setReleasing] = useState(false);
   // Opening another screen leaves this one alive behind it, params and all: it has to know that its dialog is over.
   const asked = params.create;
   const [settled, setSettled] = useState<string | undefined>();
@@ -141,6 +143,11 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             options={[{ value: "", label: t("anyProject") }, ...projects]}
             onChange={(value) => setFilters({ project: value || null })}
           />
+        ) : null}
+        {filters.status === "accepted" && visible.length ? (
+          <View style={styles.row}>
+            <Button styles={styles} kind="primary" label={t("release.open")} onPress={() => setReleasing(true)} />
+          </View>
         ) : null}
         {data.truncated ? <Text style={styles.muted}>{t(closed ? "truncatedClosed" : "truncated")}</Text> : null}
       </View>
@@ -221,17 +228,17 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
             last={index === visible.length - 1}
             takeFocus={!returned && index === back}
             onOpen={() => open(item)}
-            onAssign={() => setAssigning(item)}
+            onAssign={() => setAssigning({ server: data?.server ?? "", ticket: item })}
             onStart={() => open(item, { start: "1" })}
             openAgent={props.navigation ? (agentId) => props.navigation?.openAgent({ agentId }) : undefined}
           />
         )}
       />
-      {assigning && me && data ? (
+      {assigning && me ? (
         <AssignModal
           styles={styles}
-          server={data.server}
-          ticket={assigning}
+          server={assigning.server}
+          ticket={assigning.ticket}
           me={me}
           onClose={() => setAssigning(null)}
           onDone={() => {
@@ -240,6 +247,7 @@ function TicketList(props: PluginScreenProps & { openSettings(): void; styles: S
           }}
         />
       ) : null}
+      {releasing && data ? <ReleaseModal styles={styles} server={data.server} tickets={visible} onClose={() => setReleasing(false)} onChanged={() => void queries.invalidateQueries({ queryKey: QUERY_KEY })} /> : null}
       {origin ? (
         <NewTicketModal
           key={asked}

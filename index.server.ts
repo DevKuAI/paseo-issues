@@ -13,7 +13,7 @@ import { draftFrom, forgetDraft, madeFrom, readDraft } from "./server/new-ticket
 import { ownLabels } from "./server/owned";
 import { choices, sessionsOf, submittedBy, ticketOf, type Paseo } from "./server/sessions";
 import { apply, askPlan, checkouts, fetchMissing, readPlan } from "./server/setup";
-import { checkRead, start, take } from "./server/start";
+import { checkRead, release, start, take } from "./server/start";
 import { ticketTools } from "./server/tools";
 import { watch } from "./server/watch";
 import { archive, carryOn, merge, pushBase, resultOf } from "./server/work";
@@ -57,6 +57,7 @@ import {
   readFile,
   readSetup,
   saveConnection,
+  releaseTicket,
   sortTicket,
   startTicket,
   takeTicket,
@@ -144,15 +145,19 @@ export default function contribute(server: PluginServerContext) {
     ]);
     return { ticket, me, localPath: localPath(url, ticket.project, projectPaths, projects), sessions };
   });
-  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic, files, agentId, seen }, { paseo }) => {
+  server.handle(moveTicket, async ({ server: url, id, status, note, public: isPublic, files, agentId, seen, outcome }, { paseo }) => {
     const api = ticketApi(await sameServer(url));
     if (seen !== undefined) checkRead(await api.ticket(id), seen);
-    await api.move(id, status, note, isPublic, files, seen);
+    await api.move(id, status, note, isPublic, files, { seen, outcome });
     if (agentId && status === "review") await submittedBy(paseo, url, id, agentId);
     return {};
   });
   server.handle(takeTicket, async ({ server: url, id }) => {
     await take(ticketApi(await sameServer(url)), id);
+    return {};
+  });
+  server.handle(releaseTicket, async ({ server: url, id, updatedAt, outcome }) => {
+    await release(ticketApi(await sameServer(url)), id, updatedAt, outcome);
     return {};
   });
   server.handle(sortTicket, async ({ server: url, id, ...set }) => {

@@ -1,6 +1,6 @@
 import { type AgentToolDefinition, defineAgentTool } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { TICKET_LABEL } from "../shared/contracts";
+import { TICKET_LABEL, reports } from "../shared/contracts";
 import { ticketApi } from "./api";
 import { requireConnection } from "./connection";
 import { localFiles } from "./files";
@@ -14,8 +14,9 @@ export const signed = (text: string, provider: string, where?: string | null): s
 
 /**
  * The tools of an agent that works on a ticket. They reach that ticket alone, and cannot accept,
- * reject, assign or write to people outside: the server cannot tell an agent from the person whose
- * token it uses, so what is not offered here is what keeps those to people.
+ * reject, assign or write to people outside, only propose what they are told in the end: the server
+ * cannot tell an agent from the person whose token it uses, so what is not offered here is what keeps
+ * those to people.
  */
 export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
   // Asked again at every call: since the session opened with `ticket`, the user may have connected to another server,
@@ -39,7 +40,7 @@ export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
     if (outdated(labels, ticket)) {
       throw new Error(`The client has agreed to another text for ticket #${id} since this session was started. Stop working on it and tell the user, who starts a new session for the new text.`);
     }
-    return { api, id };
+    return { api, id, ticket };
   };
   return [
     defineAgentTool({
@@ -69,10 +70,13 @@ export function ticketTools(ticket: string | undefined): AgentToolDefinition[] {
       input: z.object({
         summary: z.string().min(1).max(20_000).describe("What was done and why, in Markdown"),
         verification: z.string().min(1).max(20_000).describe("How it was checked and with what result. Say what was not checked."),
+        for_reporter: z.string().max(500).optional().describe("Needed when another system submitted the ticket: one to three plain sentences, under 200 characters, in the language of the ticket, for whoever reported it. What works now and what they have to do, as if it were live. No technical terms, names of files, branches or people, and nothing internal. A person checks it, and it is sent once the ticket is done."),
       }),
-      async execute({ summary, verification }, { agent, paseo }) {
-        const { api, id } = await inWork(agent.id);
-        await api.move(id, "review", signed(`${summary}\n\n${verification}`, agent.provider, await whereabouts(agent.cwd)));
+      async execute({ summary, verification, for_reporter }, { agent, paseo }) {
+        const { api, id, ticket } = await inWork(agent.id);
+        const outcome = for_reporter?.trim();
+        if (reports(ticket) && !outcome) throw new Error("Another system submitted this ticket, so whoever reported it has to hear what became of it. Call ticket_submit again with for_reporter.");
+        await api.move(id, "review", signed(`${summary}\n\n${verification}`, agent.provider, await whereabouts(agent.cwd)), false, [], outcome ? { outcome } : {});
         // Only tells sessions apart: the ticket is submitted by now, with or without it.
         await paseo.agents.ref(agent.id).setMetadata({ [SUBMITTED]: new Date().toISOString() }).catch(() => undefined);
         return { text: `Ticket #${id} now waits for a person to review it.` };

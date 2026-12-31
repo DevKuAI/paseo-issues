@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Paseo } from "../server/sessions";
 import { choices, launchConfig, textMark } from "../server/sessions";
 import { ticketApi } from "../server/api";
-import { start, take } from "../server/start";
+import { release, start, take } from "../server/start";
 import { TEXT_LABEL, TICKET_LABEL, type Ticket, preferences } from "../shared/contracts";
 import { started, ticket } from "./fixtures";
 
@@ -222,4 +222,15 @@ test("a ticket is taken by hand only while it is ready and free", async () => {
   stored = ticket({ id: 1 });
   await take(api, 1);
   expect(moves).toBe(1);
+});
+
+test("a ticket is released as the list showed it, or not at all", async () => {
+  const listed = ticket({ id: 1, status: "accepted", events: [started(me, 4)] });
+  const moved = vi.fn(async () => listed);
+  const api = (found: Ticket) => ({ ticket: async () => found, move: moved }) as never;
+  // Sent back and done anew, and accepted once more.
+  for (const change of [{ status: "review" }, { updated_at: "2026-12-30T00:00:00Z" }]) await expect(release(api({ ...listed, ...change }), 1, listed.updated_at, "x")).rejects.toThrow("changed_since");
+  expect(moved).not.toHaveBeenCalled();
+  await release(api(listed), 1, listed.updated_at, "fixed");
+  expect(moved).toHaveBeenCalledWith(1, "done", "", false, [], { seen: 4, outcome: "fixed" });
 });

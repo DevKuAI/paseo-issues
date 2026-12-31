@@ -90,6 +90,8 @@ export const ticket = z.object({
   external_id: z.string().nullable(),
   external_url: z.string().nullable(),
   submitter: z.string().nullable(),
+  /** What the submitter will read once the ticket is done; empty again after it was sent. An older server does not know of it. */
+  outcome: z.string().nullable().optional(),
   /** The client agreed to the title and content as they are. */
   confirmation: z.object({ by: z.string(), at: z.string(), version: z.number(), evidence: z.string().nullable() }).nullable().default(null),
   /** Minutes in work up to now, null before anyone started. */
@@ -298,12 +300,18 @@ export const getTicket = defineRpc({
 
 export const moveTicket = defineRpc({
   name: "tickets.move",
-  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), files: fileIds, /** The session it is done from. */ agentId: z.string().optional(), /** What the user had read, see `lastRead`. */ seen: z.number().optional() }),
+  input: which.extend({ status: z.enum(STATUSES), note: z.string(), public: z.boolean(), files: fileIds, /** The session it is done from. */ agentId: z.string().optional(), /** What the user had read, see `lastRead`. */ seen: z.number().optional(), /** For the submitter, once the ticket is done. */ outcome: z.string().optional() }),
   output: z.object({}),
 });
 
 /** Takes a ready ticket to work on it without an agent. */
 export const takeTicket = defineRpc({ name: "tickets.take", input: which, output: z.object({}) });
+
+/** Closes an accepted ticket that is live now, as the list showed it: `updatedAt` is from there. */
+export const releaseTicket = defineRpc({ name: "tickets.release", input: which.extend({ updatedAt: z.string(), outcome: z.string().optional() }), output: z.object({}) });
+
+/** Whether someone outside will read what became of the ticket: nobody does of our own. */
+export const reports = ({ from_service, outcome }: Pick<Ticket, "from_service" | "outcome">): boolean => from_service && outcome !== undefined;
 
 /** The last line of a ticket's history as it is on the screen: what comes after it has not been read. */
 export const lastRead = (ticket: Pick<Ticket, "events">): number => ticket.events?.at(-1)?.id ?? 0;

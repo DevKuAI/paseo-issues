@@ -95,8 +95,8 @@ export function ticketApi({ url, token }: Connection) {
       return data.find(({ id }) => id === projectId)?.members ?? [];
     },
     ticket: (id: number): Promise<Ticket> => call(ticket, `/tickets/${id}`),
-    move: (id: number, status: Status, note = "", isPublic = false, files: readonly number[] = [], seen?: number): Promise<Ticket> =>
-      call(ticket, `/tickets/${id}/status`, { status, note, public: isPublic, ...withFiles(files), ...(seen === undefined ? {} : { seen }) }),
+    move: (id: number, status: Status, note = "", isPublic = false, files: readonly number[] = [], more: { seen?: number; outcome?: string } = {}): Promise<Ticket> =>
+      call(ticket, `/tickets/${id}/status`, { status, note, public: isPublic, ...withFiles(files), ...more }),
     /** An older server has the path, and only reads there. */
     sort: (id: number, set: { type?: string; priority?: string }): Promise<Ticket> => call(ticket, `/tickets/${id}`, set).catch(lacks("too_old", 405)),
     create: (input: { project: string; type: string; priority: string; title: string; content: string; confirmation: Confirmed | null; files: readonly number[] }): Promise<Ticket> => {

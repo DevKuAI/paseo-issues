@@ -3,6 +3,7 @@ import { actionsFor, canStart, canTake } from "../client/actions";
 import { type Attached, attachedOf, give, openDraft } from "../client/drafts";
 import { forget, keep, peek, take } from "../client/kept";
 import { answer } from "../client/messages";
+import { byProject, release, textOf, without } from "../client/release";
 import { demote, readTime, shortTime, writeTime } from "../client/text";
 import { started, ticket } from "./fixtures";
 import en from "../client/locales/en.json";
@@ -131,4 +132,23 @@ test("a refusal replaces what was read, a lost connection leaves it", async () =
   expect(await answer(async () => "tickets")).toEqual({ value: "tickets", refused: null });
   expect(await answer(() => Promise.reject(new Error("bad_token")))).toEqual({ value: null, refused: "bad_token" });
   await expect(answer(() => Promise.reject(new Error("unreachable")))).rejects.toThrow("unreachable");
+});
+
+test("one ticket that cannot be closed does not hold up the others of a release", async () => {
+  const shop = ticket({}).project;
+  const tickets = [ticket({ id: 1 }), ticket({ id: 2, project: { ...shop, id: 2, name: "Till" } }), ticket({ id: 3 })];
+  expect(byProject(tickets).map(({ project, tickets }) => [project.name, tickets.map(({ id }) => id)])).toEqual([["Shop", [1, 3]], ["Till", [2]]]);
+  const closed: number[] = [];
+  const errors = await release(tickets, async ({ id }) => {
+    if (id === 2) throw new Error("moved on");
+    closed.push(id);
+  });
+  expect(closed).toEqual([1, 3]);
+  expect(Object.keys(errors)).toEqual(["2"]);
+});
+
+test("what the user made of a text is for that text, and goes with its ticket alone", () => {
+  const kept = { 1: { on: false }, 12: { text: "mine", of: "first" } };
+  expect([textOf(kept[12], "first"), textOf(kept[12], "second"), textOf(kept[1], "first"), textOf(undefined, "x")]).toEqual(["mine", "second", "first", "x"]);
+  expect(without(kept, [{ id: 1 }])).toEqual({ 12: kept[12] });
 });

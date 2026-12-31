@@ -55,7 +55,14 @@ export function checkRead(ticket: Ticket, read: number): void {
 export async function take(api: Pick<TicketApi, "ticket" | "me" | "move">, id: number): Promise<void> {
   const [found, me] = await Promise.all([api.ticket(id), api.me()]);
   if (found.status !== "ready" || (found.assignee && !mine(found, me))) fail("not_startable");
-  await api.move(id, "working", "", false, [], lastRead(found));
+  await api.move(id, "working", "", false, [], { seen: lastRead(found) });
+}
+
+/** Closes an accepted ticket, unless it went on after the list the user chose it from: it may have been sent back and done anew. */
+export async function release(api: Pick<TicketApi, "ticket" | "move">, id: number, updatedAt: string, outcome?: string): Promise<void> {
+  const found = await api.ticket(id);
+  if (found.status !== "accepted" || found.updated_at !== updatedAt) fail("changed_since");
+  await api.move(id, "done", "", false, [], { seen: lastRead(found), outcome });
 }
 
 async function run(input: Input, key: string, connection: Connection, paseo: Paseo, preferences: Preferences): Promise<Started> {
@@ -74,7 +81,7 @@ async function run(input: Input, key: string, connection: Connection, paseo: Pas
   if (found.status === "triage") {
     if (input.read === null) return fail("unread");
     checkRead(found, input.read);
-    await api.move(input.id, "ready", "", false, [], input.read);
+    await api.move(input.id, "ready", "", false, [], { seen: input.read });
   }
   const ticket = resumed ? found : await api.move(input.id, "working");
   // It may have been given to someone else since it was read.
